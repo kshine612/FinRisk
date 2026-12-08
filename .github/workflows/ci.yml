@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: finrisk
+          POSTGRES_PASSWORD: finrisk_ci
+          POSTGRES_DB: finrisk_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U finrisk -d finrisk_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://finrisk:finrisk_ci@localhost:5432/finrisk_test
+      TEST_DATABASE_URL: postgresql+psycopg://finrisk:finrisk_ci@localhost:5432/finrisk_test
+      REDIS_URL: redis://localhost:6379/0
+      JWT_SECRET_KEY: ci-only-secret-key-that-is-long-enough-for-hs256
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Lint
+        run: uv run ruff check .
+      - name: Format check
+        run: uv run ruff format --check .
+      - name: Type check
+        run: uv run mypy app
+      - name: Import boundaries
+        run: uv run lint-imports
+      - name: Tests
+        run: uv run pytest --cov=app --cov-report=term-missing

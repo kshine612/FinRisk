@@ -1,0 +1,38 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: finrisk-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-finrisk}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-finrisk_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-finrisk}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - finrisk_postgres_data:/var/lib/postgresql/data
+      # Creates the finrisk_test database on first start of a fresh volume.
+      - ./infrastructure/docker/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-finrisk} -d ${POSTGRES_DB:-finrisk}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7
+    container_name: finrisk-redis
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - finrisk_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  finrisk_postgres_data:
+  finrisk_redis_data:

@@ -1,0 +1,25 @@
+# Secrets and local config
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Tooling and OS
+.idea/
+.vscode/
+.DS_Store
+
+# Local data
+*.sqlite3
+*.db
+ml/**/artifacts/

@@ -1,0 +1,10 @@
+"""Imports every module's models so Base.metadata is complete.
+
+Alembic and the test fixtures import this file. Feature modules never do; this keeps
+the module-independence rule intact.
+"""
+
+from app.modules.auth import models as auth_models
+from app.modules.market_data import models as market_data_models
+
+__all__ = ["auth_models", "market_data_models"]
