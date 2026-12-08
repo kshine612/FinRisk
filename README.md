@@ -17,7 +17,20 @@ Phase 1 (backend foundation) scaffold:
   daily-bar upsert, price endpoints with cursor pagination
 - CI (ruff, mypy, import-linter, pytest)
 
-Still to do in Phase 1: the automated test suite (task 9).
+- 80 automated tests (unit and integration), run on SQLite and on PostgreSQL
+
+## Tests
+
+```bash
+cd backend
+uv run pytest                    # SQLite, no setup needed
+
+# Against PostgreSQL, through the real Alembic migrations. The database name must contain
+# "test" because the schema is dropped and recreated.
+TEST_DATABASE_URL=postgresql+psycopg://finrisk:finrisk_dev@localhost:5432/finrisk_test uv run pytest
+
+uv run ruff check . && uv run ruff format --check . && uv run mypy app && uv run lint-imports
+```
 
 ## Quick start
 

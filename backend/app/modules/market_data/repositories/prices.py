@@ -1,5 +1,5 @@
 import uuid
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import date
 from typing import Any
 
@@ -27,6 +27,7 @@ class PriceRepository:
         if not rows:
             return 0
         dialect = self.db.get_bind().dialect.name
+        insert: Callable[..., Any]
         if dialect == "postgresql":
             insert = pg_insert
         elif dialect == "sqlite":
@@ -52,8 +53,9 @@ class PriceRepository:
                 },
                 where=changed,
             )
-            result = self.db.execute(stmt)
-            written += int(result.rowcount or 0)  # type: ignore[attr-defined]
+            # RETURNING lists exactly the rows inserted or changed. cursor.rowcount is not
+            # reliable here: psycopg reports -1 for this statement shape on PostgreSQL.
+            written += len(self.db.execute(stmt.returning(PriceBar.trade_date)).all())
         return written
 
     def query_bars(

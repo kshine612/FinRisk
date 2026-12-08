@@ -43,4 +43,4 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     """Cached settings. Tests clear the cache or override this function as a dependency."""
-    return Settings()  # type: ignore[call-arg]
+    return Settings()
