@@ -7,6 +7,8 @@ dependencies = [
     "email-validator>=2.4.0",
     "fastapi>=0.165.2",
     "httpx>=0.29.0",
+    "numpy>=2.5.5",
+    "pandas>=3.1.2",
     "psycopg[binary]>=3.3.9",
     "pwdlib[argon2]>=0.4.2",
     "pydantic>=2.14.4",
@@ -22,6 +24,7 @@ dependencies = [
 dev = [
     "import-linter>=2.17",
     "mypy>=2.4.1",
+    "pandas-stubs>=3.1.2.261202",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
@@ -69,6 +72,8 @@ type = "independence"
 modules = [
     "app.modules.auth",
     "app.modules.market_data",
+    "app.modules.market_analysis",
+    "app.modules.risk_analysis",
 ]
 
 [[tool.importlinter.contracts]]

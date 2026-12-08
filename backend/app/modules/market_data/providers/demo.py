@@ -10,10 +10,11 @@ import zlib
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
-from app.modules.market_data.interfaces import AssetRef, Interval, RawBar
+from app.modules.market_data.interfaces import AssetRef, FxRatePoint, Interval, RawBar
 
 ANCHOR = date(2015, 1, 1)
 CENT = Decimal("0.000001")
+_FX_PLACES = Decimal("0.00000001")
 
 
 def _q(value: float) -> Decimal:
@@ -64,3 +65,30 @@ class DemoProvider:
                 price = close_price
             day += timedelta(days=1)
         return bars
+
+
+_DEMO_FX_START = {"USDINR": 83.0}
+
+
+class DemoFxProvider:
+    """Deterministic synthetic exchange rates, weekdays only, from the same fixed anchor."""
+
+    name = "demo"
+
+    def fetch_rates(self, base: str, quote: str, start: date, end: date) -> list[FxRatePoint]:
+        if end < start:
+            return []
+        pair = f"{base}{quote}"
+        rng = random.Random(zlib.crc32(pair.encode()))
+        rate = _DEMO_FX_START.get(pair, rng.uniform(0.5, 150.0))
+        points: list[FxRatePoint] = []
+        day = ANCHOR
+        while day <= end:
+            if day.weekday() < 5:
+                rate *= 1 + rng.gauss(0.0001, 0.003)
+                if day >= start:
+                    points.append(
+                        FxRatePoint(day, Decimal(str(rate)).quantize(_FX_PLACES, ROUND_HALF_UP))
+                    )
+            day += timedelta(days=1)
+        return points

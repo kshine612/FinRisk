@@ -1,0 +1,36 @@
+import uuid
+from datetime import date
+
+from pydantic import BaseModel
+
+
+class IndicatorRow(BaseModel):
+    as_of: date
+    values: dict[str, float | None]  # null while the indicator is still warming up
+
+
+class IndicatorsOut(BaseModel):
+    asset_id: uuid.UUID
+    symbol: str
+    currency: str
+    interval: str = "1d"
+    price_basis: str = "adjusted"
+    synthetic_data: bool
+    indicators: list[str]
+    rows: list[IndicatorRow]
+
+
+class ReturnRow(BaseModel):
+    as_of: date  # the trading day, or the last trading day of the week or month
+    log_return: float
+    simple_return: float
+
+
+class ReturnsOut(BaseModel):
+    asset_id: uuid.UUID
+    symbol: str
+    currency: str
+    period: str
+    price_basis: str = "adjusted_close"
+    synthetic_data: bool
+    rows: list[ReturnRow]

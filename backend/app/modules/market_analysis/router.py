@@ -1,0 +1,45 @@
+import uuid
+from datetime import date
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query
+
+from app.core.ports import PriceHistorySource, get_price_history_source
+from app.modules.market_analysis.schemas import IndicatorsOut, ReturnsOut
+from app.modules.market_analysis.service import (
+    SUPPORTED_HELP,
+    MarketAnalysisService,
+    parse_indicators,
+)
+from app.quant.returns import Period
+
+router = APIRouter(prefix="/analysis", tags=["market analysis"])
+
+HistorySource = Annotated[PriceHistorySource, Depends(get_price_history_source)]
+
+
+@router.get("/{asset_id}/indicators", response_model=IndicatorsOut)
+def get_indicators(
+    asset_id: uuid.UUID,
+    history: HistorySource,
+    indicators: Annotated[
+        str, Query(description=f"Comma-separated. Supported: {SUPPORTED_HELP}")
+    ] = "sma_20,rsi_14",
+    limit: Annotated[int, Query(ge=1, le=2000, description="Most recent N trading days")] = 250,
+) -> IndicatorsOut:
+    names = parse_indicators(indicators)
+    return MarketAnalysisService(history).indicators(asset_id, names, limit=limit)
+
+
+@router.get("/{asset_id}/returns", response_model=ReturnsOut)
+def get_returns(
+    asset_id: uuid.UUID,
+    history: HistorySource,
+    period: Period = "daily",
+    start: date | None = None,
+    end: date | None = None,
+    limit: Annotated[int, Query(ge=1, le=2000)] = 250,
+) -> ReturnsOut:
+    return MarketAnalysisService(history).returns(
+        asset_id, period, start=start, end=end, limit=limit
+    )

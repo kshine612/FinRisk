@@ -52,3 +52,15 @@ class MarketDataProvider(Protocol):
     def fetch_bars(
         self, asset: AssetRef, interval: Interval, start: date, end: date
     ) -> list[RawBar]: ...
+
+
+@dataclass(frozen=True, slots=True)
+class FxRatePoint:
+    rate_date: date
+    rate: Decimal  # units of the quote currency per 1 unit of the base currency
+
+
+class FxProvider(Protocol):
+    name: str
+
+    def fetch_rates(self, base: str, quote: str, start: date, end: date) -> list[FxRatePoint]: ...

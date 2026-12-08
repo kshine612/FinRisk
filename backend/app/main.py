@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.api.router import api_router
+from app.api.wiring import wire_dependencies
 from app.core.config import Settings, get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import add_request_logging, configure_logging
@@ -25,6 +26,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_exception_handlers(app)
     add_request_logging(app)
     app.include_router(api_router, prefix=settings.API_V1_PREFIX)
+    wire_dependencies(app)
 
     @app.get("/health", tags=["health"])
     def health() -> dict[str, str]:

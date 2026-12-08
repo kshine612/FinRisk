@@ -147,3 +147,25 @@ class PriceBar(Base):
     ingested_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), default=_utcnow
     )
+
+
+class FxRate(Base):
+    """Daily exchange rate: `rate` units of `quote_currency` per 1 unit of `base_currency`.
+
+    USDINR = 83.2 means 1 USD buys 83.2 INR.
+    """
+
+    __tablename__ = "fx_rates"
+    __table_args__ = (
+        CheckConstraint("rate > 0", name="positive_rate"),
+        CheckConstraint("base_currency <> quote_currency", name="distinct_currencies"),
+    )
+
+    base_currency: Mapped[str] = mapped_column(String(3), primary_key=True)
+    quote_currency: Mapped[str] = mapped_column(String(3), primary_key=True)
+    rate_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    rate: Mapped[Decimal] = mapped_column(Numeric(18, 8))
+    source_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("data_sources.id"))
+    ingested_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), default=_utcnow
+    )

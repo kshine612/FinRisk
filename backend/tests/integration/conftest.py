@@ -14,7 +14,8 @@ from app.database.seed import seed_reference_data
 from app.database.session import get_db
 from app.main import create_app
 from app.modules.auth import dependencies as auth_dependencies
-from app.modules.market_data.providers.registry import build_providers
+from app.modules.market_data.providers.registry import build_fx_providers, build_providers
+from app.modules.market_data.services.fx_ingestion import FxIngestionService
 from app.modules.market_data.services.ingestion import IngestionService
 from tests.helpers import API, IS_POSTGRES, TEST_DATABASE_URL, alembic_config
 
@@ -109,4 +110,14 @@ def ingested(seeded: Session) -> Session:
     service = IngestionService(seeded, build_providers())
     _, failures = service.ingest_all(date(2024, 1, 1), date(2024, 3, 29))
     assert failures == {}
+    return seeded
+
+
+@pytest.fixture
+def long_history(seeded: Session) -> Session:
+    """Three years of synthetic bars for every asset, plus USDINR, enough for risk metrics."""
+    start, end = date(2022, 1, 3), date(2024, 12, 31)
+    _, failures = IngestionService(seeded, build_providers()).ingest_all(start, end)
+    assert failures == {}
+    FxIngestionService(seeded, build_fx_providers()).ingest_pair("demo", "USD", "INR", start, end)
     return seeded

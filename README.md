@@ -7,7 +7,7 @@ This is a research and decision-support project, not investment advice.
 
 ## Status
 
-Phase 1 (backend foundation) scaffold:
+Phase 1 (backend foundation) is done. Phase 2a (analytics on the demo data) is in place:
 
 - FastAPI app with a JSON error envelope, `/health` and `/health/ready`
 - SQLAlchemy 2 + Alembic, with an initial migration (users, assets, provider mappings, price bars)
@@ -15,9 +15,17 @@ Phase 1 (backend foundation) scaffold:
 - Asset master with seed data for the four instrument groups
 - Market data contracts: provider Protocol, bar validation, synthetic demo provider, idempotent
   daily-bar upsert, price endpoints with cursor pagination
+- FX rates (`fx_rates` table, `ingest-fx` command, USDINR demo series)
+- Technical indicators: `GET /api/v1/analysis/{asset_id}/indicators` (sma_N, ema_N, rsi_N, atr_N, macd, bollinger)
+- Returns: `GET /api/v1/analysis/{asset_id}/returns?period=daily|weekly|monthly`
+- Risk metrics: `GET /api/v1/risk/assets/{asset_id}` (volatility, Sharpe, Sortino, max drawdown,
+  historical VaR and expected shortfall, optional `base_currency` conversion). It answers 422
+  `insufficient_data` below 250 observations rather than guessing.
+- Modules reach each other only through ports (`app/core/ports.py`), wired in `app/api/wiring.py`
 - CI (ruff, mypy, import-linter, pytest)
+- 159 automated tests (unit and integration), run on SQLite and on PostgreSQL
 
-- 80 automated tests (unit and integration), run on SQLite and on PostgreSQL
+All results on demo data carry `synthetic_data: true`. No real vendor adapter exists yet.
 
 ## Tests
 
@@ -42,7 +50,8 @@ cd backend
 uv sync
 uv run alembic upgrade head
 uv run python -m app.cli seed
-uv run python -m app.cli ingest # synthetic demo bars, safe to re-run
+uv run python -m app.cli ingest # synthetic demo bars and USDINR, safe to re-run
+uv run python -m app.cli ingest-fx --help
 uv run uvicorn app.main:app --reload
 ```
 

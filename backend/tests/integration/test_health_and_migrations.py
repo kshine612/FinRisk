@@ -22,6 +22,7 @@ APP_TABLES = {
     "data_sources",
     "asset_provider_mappings",
     "price_bars",
+    "fx_rates",
 }
 
 

@@ -5,8 +5,9 @@ from decimal import ROUND_HALF_UP, Decimal
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import AppError, NotFoundError
-from app.modules.market_data.models import Asset, PriceBar
+from app.modules.market_data.models import Asset, FxRate, PriceBar
 from app.modules.market_data.repositories.assets import AssetRepository
+from app.modules.market_data.repositories.fx import FxRepository
 from app.modules.market_data.repositories.prices import PriceRepository
 from app.modules.market_data.schemas import PriceBarOut, PricePage
 
@@ -47,6 +48,7 @@ class MarketDataService:
     def __init__(self, db: Session) -> None:
         self.assets = AssetRepository(db)
         self.prices = PriceRepository(db)
+        self.fx = FxRepository(db)
 
     def list_assets(
         self,
@@ -100,3 +102,23 @@ class MarketDataService:
         if bar is None:
             raise NotFoundError("No price data for this asset yet", code="no_price_data")
         return _to_out(bar, adjusted=adjusted)
+
+    def get_bars(
+        self,
+        asset_id: uuid.UUID,
+        interval: str,
+        *,
+        start: date | None = None,
+        end: date | None = None,
+    ) -> list[PriceBar]:
+        """All stored bars in the range, ascending. Raises NotFoundError for an unknown asset."""
+        self.get_asset(asset_id)
+        return self.prices.all_bars(asset_id, interval, start=start, end=end)
+
+    def has_synthetic_data(self, asset_id: uuid.UUID, interval: str) -> bool:
+        return self.prices.uses_synthetic_source(asset_id, interval)
+
+    def get_fx_rates(
+        self, base: str, quote: str, *, start: date | None = None, end: date | None = None
+    ) -> list[FxRate]:
+        return self.fx.get_rates(base, quote, start=start, end=end)

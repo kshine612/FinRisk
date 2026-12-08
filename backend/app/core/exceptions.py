@@ -53,6 +53,13 @@ class AuthenticationError(AppError):
         super().__init__(message, **kwargs)
 
 
+class UnprocessableError(AppError):
+    """The request is well formed but cannot be fulfilled with the data available."""
+
+    status_code = 422
+    code = "unprocessable"
+
+
 class RateLimitError(AppError):
     status_code = 429
     code = "rate_limited"

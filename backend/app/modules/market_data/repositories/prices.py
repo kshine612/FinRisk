@@ -1,16 +1,14 @@
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from datetime import date
 from typing import Any
 
-from sqlalchemy import or_, select
-from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.modules.market_data.models import PriceBar
+from app.modules.market_data.models import DataSource, PriceBar
+from app.modules.market_data.repositories.upsert import upsert_changed
 
-_CHUNK_SIZE = 500
 _VALUE_COLUMNS = ("open", "high", "low", "close", "adjusted_close", "volume", "source_id")
 
 
@@ -19,44 +17,14 @@ class PriceRepository:
         self.db = db
 
     def upsert_bars(self, rows: Sequence[dict[str, Any]]) -> int:
-        """Insert bars or update changed ones; returns how many rows were written.
-
-        The conflict update only fires when a stored value differs, so re-running an
-        ingestion over identical data touches nothing and keeps `ingested_at` stable.
-        """
-        if not rows:
-            return 0
-        dialect = self.db.get_bind().dialect.name
-        insert: Callable[..., Any]
-        if dialect == "postgresql":
-            insert = pg_insert
-        elif dialect == "sqlite":
-            insert = sqlite_insert
-        else:
-            raise NotImplementedError(f"Upsert is not implemented for {dialect}")
-
-        written = 0
-        for offset in range(0, len(rows), _CHUNK_SIZE):
-            chunk = rows[offset : offset + _CHUNK_SIZE]
-            stmt = insert(PriceBar).values(list(chunk))
-            changed = or_(
-                *(
-                    getattr(PriceBar, column).is_distinct_from(getattr(stmt.excluded, column))
-                    for column in _VALUE_COLUMNS
-                )
-            )
-            stmt = stmt.on_conflict_do_update(
-                index_elements=[PriceBar.asset_id, PriceBar.interval, PriceBar.trade_date],
-                set_={
-                    **{column: getattr(stmt.excluded, column) for column in _VALUE_COLUMNS},
-                    "ingested_at": stmt.excluded.ingested_at,
-                },
-                where=changed,
-            )
-            # RETURNING lists exactly the rows inserted or changed. cursor.rowcount is not
-            # reliable here: psycopg reports -1 for this statement shape on PostgreSQL.
-            written += len(self.db.execute(stmt.returning(PriceBar.trade_date)).all())
-        return written
+        """Insert bars or update changed ones; returns how many rows were written."""
+        return upsert_changed(
+            self.db,
+            PriceBar,
+            rows,
+            key_columns=("asset_id", "interval", "trade_date"),
+            value_columns=_VALUE_COLUMNS,
+        )
 
     def query_bars(
         self,
@@ -79,6 +47,22 @@ class PriceRepository:
         stmt = stmt.order_by(PriceBar.trade_date).limit(limit)
         return list(self.db.scalars(stmt))
 
+    def all_bars(
+        self,
+        asset_id: uuid.UUID,
+        interval: str,
+        *,
+        start: date | None = None,
+        end: date | None = None,
+    ) -> list[PriceBar]:
+        """Every bar in the range, ascending. For calculations that need the whole history."""
+        stmt = select(PriceBar).where(PriceBar.asset_id == asset_id, PriceBar.interval == interval)
+        if start is not None:
+            stmt = stmt.where(PriceBar.trade_date >= start)
+        if end is not None:
+            stmt = stmt.where(PriceBar.trade_date <= end)
+        return list(self.db.scalars(stmt.order_by(PriceBar.trade_date)))
+
     def latest_bar(self, asset_id: uuid.UUID, interval: str) -> PriceBar | None:
         stmt = (
             select(PriceBar)
@@ -91,3 +75,17 @@ class PriceRepository:
     def latest_trade_date(self, asset_id: uuid.UUID, interval: str) -> date | None:
         bar = self.latest_bar(asset_id, interval)
         return bar.trade_date if bar else None
+
+    def uses_synthetic_source(self, asset_id: uuid.UUID, interval: str) -> bool:
+        """True if any stored bar for the asset came from a synthetic data source."""
+        stmt = (
+            select(DataSource.id)
+            .join(PriceBar, PriceBar.source_id == DataSource.id)
+            .where(
+                PriceBar.asset_id == asset_id,
+                PriceBar.interval == interval,
+                DataSource.is_synthetic.is_(True),
+            )
+            .limit(1)
+        )
+        return self.db.scalars(stmt).first() is not None
