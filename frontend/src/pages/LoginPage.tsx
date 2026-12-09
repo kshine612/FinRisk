@@ -1,0 +1,74 @@
+import { useState, type FormEvent } from "react";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
+
+import { useAuth } from "../auth/AuthContext";
+import { ErrorNotice } from "../components/ui";
+
+export function LoginPage() {
+  const { status, login, register } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const from = (location.state as { from?: string } | null)?.from ?? "/portfolios";
+
+  const [mode, setMode] = useState<"login" | "register">("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+
+  if (status === "authenticated") return <Navigate to={from} replace />;
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await (mode === "login" ? login(email, password) : register(email, password));
+      navigate(from, { replace: true });
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const registering = mode === "register";
+  return (
+    <div className="auth-wrap">
+      <form className="card auth-card" onSubmit={submit}>
+        <h1>FinRisk</h1>
+        <p className="muted">Risk analysis and portfolio optimization across equities and gold.</p>
+        <label>
+          Email
+          <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        </label>
+        <label>
+          Password
+          <input
+            type="password"
+            autoComplete={registering ? "new-password" : "current-password"}
+            required
+            minLength={registering ? 8 : undefined}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          {registering && <span className="hint">At least 8 characters.</span>}
+        </label>
+        <ErrorNotice error={error} />
+        <button type="submit" className="button primary" disabled={busy}>
+          {busy ? "Please wait…" : registering ? "Create account" : "Sign in"}
+        </button>
+        <button
+          type="button"
+          className="button link"
+          onClick={() => {
+            setMode(registering ? "login" : "register");
+            setError(null);
+          }}
+        >
+          {registering ? "I already have an account" : "Create an account"}
+        </button>
+      </form>
+    </div>
+  );
+}

@@ -25,6 +25,14 @@ class Settings(BaseSettings):
 
     MARKET_DATA_PROVIDER: str = "demo"
 
+    # Comma-separated browser origins allowed to call the API, e.g. https://app.example.com.
+    # Empty means no cross-origin access. The dev frontend uses a proxy and needs none.
+    CORS_ORIGINS: str = ""
+
+    @property
+    def cors_origins(self) -> list[str]:
+        return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @model_validator(mode="after")

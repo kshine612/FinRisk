@@ -31,7 +31,7 @@ Phase 1 (backend foundation) and Phase 2 (analytics and portfolios on demo data)
   (long-only, in-sample; compares current and target allocation)
 - Modules reach each other only through ports (`app/core/ports.py`), wired in `app/api/wiring.py`
 - CI (ruff, mypy, import-linter, pytest)
-- 218 automated tests (unit and integration), run on SQLite and on PostgreSQL
+- 220 backend tests (unit and integration), run on SQLite and on PostgreSQL, plus 27 frontend tests
 
 Portfolios are private to their owner. Cost basis and P&L are in each asset's own currency.
 All results on demo data carry `synthetic_data: true`. No real vendor adapter exists yet.
@@ -66,6 +66,20 @@ uv run uvicorn app.main:app --reload
 
 Open http://127.0.0.1:8000/docs. Register, then use Authorize with your email and password.
 
+### Web app
+
+```bash
+cd frontend
+npm install
+npm run dev                     # http://localhost:5173, proxies /api to 127.0.0.1:8000
+```
+
+Create an account on the sign-in page, then browse assets (price chart, SMA/RSI, risk), record trades
+in a portfolio, and view its positions, risk and suggested allocations. Everything shows a "Demo data"
+badge while prices come from the synthetic provider.
+Other checks: `npm test`, `npm run lint`, `npm run build`. The dev proxy needs no CORS setup; for a
+separately hosted frontend set `CORS_ORIGINS` on the backend.
+
 ## Layout
 
 ```
@@ -75,6 +89,7 @@ backend/app/
   database/    base, session, seed, health checks
   quant/       pure calculation code (no FastAPI or SQLAlchemy imports)
   modules/     auth, users, market_data, ... (talk to each other only via interfaces.py)
+frontend/       React + TypeScript web app (Vite)
 ml/            experiments and training (later phases)
 ```
 

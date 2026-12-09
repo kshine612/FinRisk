@@ -1,0 +1,175 @@
+// Mirrors the backend schemas. Decimals (prices, quantities, cost) arrive as strings.
+
+export interface User {
+  id: string;
+  email: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface Asset {
+  id: string;
+  symbol: string;
+  name: string;
+  asset_class: string;
+  instrument_type: string;
+  exchange: string;
+  country: string;
+  currency: string;
+  price_unit: string;
+  timezone: string;
+  is_active: boolean;
+}
+
+export interface PriceBar {
+  trade_date: string;
+  open: string;
+  high: string;
+  low: string;
+  close: string;
+  adjusted_close: string | null;
+  volume: string | null;
+}
+
+export interface PricePage {
+  items: PriceBar[];
+  next_cursor: string | null;
+}
+
+export interface IndicatorRow {
+  as_of: string;
+  values: Record<string, number | null>;
+}
+
+export interface IndicatorsOut {
+  asset_id: string;
+  symbol: string;
+  currency: string;
+  indicators: string[];
+  synthetic_data: boolean;
+  rows: IndicatorRow[];
+}
+
+export interface MaxDrawdown {
+  depth: number;
+  peak_date: string | null;
+  trough_date: string | null;
+}
+
+export interface RiskMetrics {
+  asset_id: string;
+  symbol: string;
+  currency: string;
+  window: number;
+  observations: number;
+  start_date: string;
+  end_date: string;
+  synthetic_data: boolean;
+  confidence: number;
+  risk_free_rate: number;
+  annualized_return: number;
+  annualized_volatility: number;
+  sharpe_ratio: number | null;
+  sortino_ratio: number | null;
+  max_drawdown: MaxDrawdown;
+  value_at_risk_1d: number;
+  expected_shortfall_1d: number;
+  notes: string[];
+}
+
+export interface Portfolio {
+  id: string;
+  name: string;
+  base_currency: string;
+  created_at: string;
+}
+
+export type Side = "BUY" | "SELL";
+
+export interface Transaction {
+  id: string;
+  asset_id: string;
+  side: Side;
+  trade_date: string;
+  quantity: string;
+  price: string;
+  fees: string;
+}
+
+export interface NewTransaction {
+  asset_id: string;
+  side: Side;
+  trade_date: string;
+  quantity: string;
+  price: string;
+  fees: string;
+}
+
+export interface Position {
+  asset_id: string;
+  symbol: string;
+  currency: string;
+  quantity: string;
+  average_cost: string;
+  cost_basis: string;
+  realized_pnl: string;
+  last_price: number | null;
+  last_price_date: string | null;
+  market_value: number | null;
+  unrealized_pnl: number | null;
+  market_value_base: number | null;
+  weight: number | null;
+  synthetic_data: boolean;
+}
+
+export interface PortfolioSummary {
+  portfolio_id: string;
+  base_currency: string;
+  total_market_value_base: number;
+  positions: Position[];
+  notes: string[];
+}
+
+export interface RiskContribution {
+  asset_id: string;
+  symbol: string;
+  weight: number;
+  risk_share: number;
+}
+
+export interface PortfolioRisk extends Omit<RiskMetrics, "asset_id" | "symbol"> {
+  portfolio_id: string;
+  contributions: RiskContribution[];
+  correlations: Record<string, Record<string, number | null>>;
+}
+
+export type Objective = "min_variance" | "max_sharpe" | "risk_parity";
+
+export interface Allocation {
+  asset_id: string;
+  symbol: string;
+  current_weight: number;
+  target_weight: number;
+}
+
+export interface PortfolioStats {
+  annualized_return: number;
+  annualized_volatility: number;
+  sharpe_ratio: number | null;
+}
+
+export interface Optimization {
+  portfolio_id: string;
+  objective: Objective;
+  currency: string;
+  window: number;
+  observations: number;
+  max_weight: number;
+  risk_free_rate: number;
+  converged: boolean;
+  synthetic_data: boolean;
+  allocations: Allocation[];
+  current: PortfolioStats;
+  target: PortfolioStats;
+  notes: string[];
+}

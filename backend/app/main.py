@@ -1,6 +1,7 @@
 from typing import Annotated
 
 from fastapi import Depends, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
@@ -24,6 +25,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         debug=settings.DEBUG,
     )
     register_exception_handlers(app)
+    if settings.cors_origins:
+        # Bearer tokens travel in a header, so cookies (and credentialed CORS) are not needed.
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=settings.cors_origins,
+            allow_methods=["GET", "POST", "DELETE"],
+            allow_headers=["Authorization", "Content-Type"],
+        )
     add_request_logging(app)
     app.include_router(api_router, prefix=settings.API_V1_PREFIX)
     wire_dependencies(app)
