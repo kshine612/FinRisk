@@ -6,5 +6,6 @@ the module-independence rule intact.
 
 from app.modules.auth import models as auth_models
 from app.modules.market_data import models as market_data_models
+from app.modules.portfolio import models as portfolio_models
 
-__all__ = ["auth_models", "market_data_models"]
+__all__ = ["auth_models", "market_data_models", "portfolio_models"]

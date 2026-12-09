@@ -7,7 +7,7 @@ This is a research and decision-support project, not investment advice.
 
 ## Status
 
-Phase 1 (backend foundation) is done. Phase 2a (analytics on the demo data) is in place:
+Phase 1 (backend foundation) and Phase 2 (analytics and portfolios on demo data) are in place:
 
 - FastAPI app with a JSON error envelope, `/health` and `/health/ready`
 - SQLAlchemy 2 + Alembic, with an initial migration (users, assets, provider mappings, price bars)
@@ -21,10 +21,19 @@ Phase 1 (backend foundation) is done. Phase 2a (analytics on the demo data) is i
 - Risk metrics: `GET /api/v1/risk/assets/{asset_id}` (volatility, Sharpe, Sortino, max drawdown,
   historical VaR and expected shortfall, optional `base_currency` conversion). It answers 422
   `insufficient_data` below 250 observations rather than guessing.
+- Portfolios: `POST/GET/DELETE /api/v1/portfolios`, a buy/sell ledger
+  (`/portfolios/{id}/transactions`), and `/portfolios/{id}/positions` with average-cost positions,
+  realized and unrealized P&L and base-currency valuation. Overselling is rejected (422
+  `insufficient_position`), including backdated sales that would overdraw the ledger.
+- Portfolio risk: `GET /portfolios/{id}/risk` (current weights held constant; risk contributions
+  and correlations)
+- Optimization: `GET /portfolios/{id}/optimization?objective=min_variance|max_sharpe|risk_parity&max_weight=`
+  (long-only, in-sample; compares current and target allocation)
 - Modules reach each other only through ports (`app/core/ports.py`), wired in `app/api/wiring.py`
 - CI (ruff, mypy, import-linter, pytest)
-- 159 automated tests (unit and integration), run on SQLite and on PostgreSQL
+- 218 automated tests (unit and integration), run on SQLite and on PostgreSQL
 
+Portfolios are private to their owner. Cost basis and P&L are in each asset's own currency.
 All results on demo data carry `synthetic_data: true`. No real vendor adapter exists yet.
 
 ## Tests

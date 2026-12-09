@@ -1,9 +1,8 @@
 import math
 from uuid import UUID
 
-import pandas as pd
-
 from app.core.exceptions import NotFoundError, UnprocessableError
+from app.core.fx import fx_to_base
 from app.core.ports import PriceHistorySource
 from app.modules.risk_analysis.schemas import MaxDrawdownOut, RiskMetricsOut
 from app.quant import risk
@@ -17,23 +16,6 @@ def _finite(value: float) -> float | None:
 class RiskAnalysisService:
     def __init__(self, history: PriceHistorySource) -> None:
         self._history = history
-
-    def _fx_to_base(self, asset_currency: str, base_currency: str) -> pd.Series:
-        """Rates giving `base_currency` per 1 unit of `asset_currency`.
-
-        Uses the stored pair directly, or the inverse of the opposite pair.
-        """
-        direct = self._history.fx_series(asset_currency, base_currency)
-        if not direct.empty:
-            return direct
-        inverse = self._history.fx_series(base_currency, asset_currency)
-        if not inverse.empty:
-            return 1.0 / inverse
-        raise UnprocessableError(
-            f"No {asset_currency}{base_currency} or {base_currency}{asset_currency} rates are "
-            "stored, so returns cannot be converted",
-            code="fx_rates_unavailable",
-        )
 
     def analyze_asset(
         self,
@@ -56,7 +38,7 @@ class RiskAnalysisService:
             "value. They describe the past sample and do not bound future losses.",
         ]
         if base_currency and base_currency != currency:
-            fx = self._fx_to_base(currency, base_currency)
+            fx = fx_to_base(self._history, currency, base_currency)
             prices = convert_prices(prices, fx)
             notes.append(
                 f"Prices converted from {currency} to {base_currency} on dates with both a price "

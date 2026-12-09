@@ -16,6 +16,7 @@ from app.modules.market_data.interfaces import (
 )
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
+TEST_PASSWORD = "correct-horse-battery"
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 IS_POSTGRES = bool(TEST_DATABASE_URL and TEST_DATABASE_URL.startswith("postgresql"))
 API = "/api/v1"

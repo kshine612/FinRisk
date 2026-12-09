@@ -1,0 +1,365 @@
+import math
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from decimal import Decimal
+
+import pandas as pd
+from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.core.exceptions import ConflictError, NotFoundError, UnprocessableError
+from app.core.fx import fx_to_base
+from app.core.ports import PriceHistory, PriceHistorySource
+from app.modules.portfolio import positions as ledger
+from app.modules.portfolio.models import Portfolio, Transaction
+from app.modules.portfolio.schemas import (
+    AllocationOut,
+    MaxDrawdownOut,
+    OptimizationOut,
+    PortfolioCreate,
+    PortfolioRiskOut,
+    PortfolioStats,
+    PortfolioSummary,
+    PositionOut,
+    RiskContributionOut,
+    TransactionCreate,
+)
+from app.quant import portfolio as quant_portfolio
+from app.quant import risk
+from app.quant.returns import convert_prices, log_returns
+
+
+def _finite(value: float) -> float | None:
+    return None if math.isnan(value) else float(value)
+
+
+@dataclass
+class _Holding:
+    position: ledger.Position
+    history: PriceHistory
+    last_price: float | None
+    last_price_date: pd.Timestamp | None
+    value_native: float | None
+    value_base: float | None
+
+
+class PortfolioService:
+    def __init__(self, db: Session, history: PriceHistorySource, user_id: uuid.UUID) -> None:
+        self._db = db
+        self._history = history
+        self._user_id = user_id
+
+    # ----- portfolios and ledger -------------------------------------------------------------
+
+    def create_portfolio(self, data: PortfolioCreate) -> Portfolio:
+        portfolio = Portfolio(
+            user_id=self._user_id, name=data.name.strip(), base_currency=data.base_currency
+        )
+        self._db.add(portfolio)
+        try:
+            self._db.commit()
+        except IntegrityError as exc:
+            self._db.rollback()
+            raise ConflictError(
+                "You already have a portfolio with this name", code="portfolio_exists"
+            ) from exc
+        return portfolio
+
+    def list_portfolios(self) -> list[Portfolio]:
+        stmt = (
+            select(Portfolio)
+            .where(Portfolio.user_id == self._user_id)
+            .order_by(Portfolio.created_at, Portfolio.name)
+        )
+        return list(self._db.scalars(stmt))
+
+    def get_portfolio(self, portfolio_id: uuid.UUID) -> Portfolio:
+        portfolio = self._db.get(Portfolio, portfolio_id)
+        if portfolio is None or portfolio.user_id != self._user_id:
+            raise NotFoundError("Portfolio not found", code="portfolio_not_found")
+        return portfolio
+
+    def delete_portfolio(self, portfolio_id: uuid.UUID) -> None:
+        portfolio = self.get_portfolio(portfolio_id)
+        self._db.execute(delete(Transaction).where(Transaction.portfolio_id == portfolio.id))
+        self._db.delete(portfolio)
+        self._db.commit()
+
+    def _transactions(self, portfolio_id: uuid.UUID) -> list[Transaction]:
+        stmt = (
+            select(Transaction)
+            .where(Transaction.portfolio_id == portfolio_id)
+            .order_by(Transaction.trade_date, Transaction.created_at, Transaction.id)
+        )
+        return list(self._db.scalars(stmt))
+
+    def list_transactions(self, portfolio_id: uuid.UUID) -> list[Transaction]:
+        return self._transactions(self.get_portfolio(portfolio_id).id)
+
+    @staticmethod
+    def _entry(t: Transaction | TransactionCreate) -> ledger.Entry:
+        return ledger.Entry(t.asset_id, t.side, t.trade_date, t.quantity, t.price, t.fees)
+
+    def add_transaction(self, portfolio_id: uuid.UUID, data: TransactionCreate) -> Transaction:
+        portfolio = self.get_portfolio(portfolio_id)
+        if data.trade_date > datetime.now(UTC).date():
+            raise UnprocessableError("trade_date is in the future", code="future_trade_date")
+        # Raises NotFoundError("asset_not_found") for an unknown asset; the one-day range keeps
+        # the check cheap.
+        self._history.history(data.asset_id, start=data.trade_date, end=data.trade_date)
+
+        entries = [self._entry(t) for t in self._transactions(portfolio.id)]
+        entries.append(self._entry(data))
+        try:
+            ledger.compute_positions(entries)
+        except ledger.InsufficientPositionError as exc:
+            raise UnprocessableError(
+                str(exc),
+                code="insufficient_position",
+                details={"held": str(exc.held), "selling": str(exc.selling)},
+            ) from exc
+
+        transaction = Transaction(portfolio_id=portfolio.id, **data.model_dump())
+        self._db.add(transaction)
+        self._db.commit()
+        return transaction
+
+    # ----- valuation -------------------------------------------------------------------------
+
+    def _holdings(self, portfolio: Portfolio) -> list[_Holding]:
+        entries = [self._entry(t) for t in self._transactions(portfolio.id)]
+        open_positions = [p for p in ledger.compute_positions(entries).values() if p.quantity > 0]
+        fx_cache: dict[str, pd.Series] = {}
+        holdings: list[_Holding] = []
+        for position in sorted(open_positions, key=lambda p: str(p.asset_id)):
+            history = self._history.history(position.asset_id)
+            last_price: float | None = None
+            last_date: pd.Timestamp | None = None
+            value_native: float | None = None
+            value_base: float | None = None
+            if not history.frame.empty:
+                last_price = float(history.frame["close"].iloc[-1])
+                last_date = pd.Timestamp(history.frame.index[-1])
+                value_native = last_price * float(position.quantity)
+                value_base = value_native
+                if history.currency != portfolio.base_currency:
+                    if history.currency not in fx_cache:
+                        fx_cache[history.currency] = fx_to_base(
+                            self._history, history.currency, portfolio.base_currency
+                        )
+                    rates = fx_cache[history.currency]
+                    usable = rates[rates.index <= last_date]
+                    rate = float((usable if not usable.empty else rates).iloc[-1])
+                    value_base = value_native * rate
+            holdings.append(
+                _Holding(position, history, last_price, last_date, value_native, value_base)
+            )
+        return holdings
+
+    def summary(self, portfolio_id: uuid.UUID) -> PortfolioSummary:
+        portfolio = self.get_portfolio(portfolio_id)
+        holdings = self._holdings(portfolio)
+        total = sum(h.value_base for h in holdings if h.value_base is not None)
+        notes = [
+            "Average cost method. Cost basis, realized and unrealized P&L are in each asset's "
+            "own currency; values converted to the base currency use the latest stored FX rate.",
+        ]
+        if any(h.value_base is None for h in holdings):
+            notes.append("Some positions have no price data and are left out of the totals.")
+        if any(h.history.synthetic for h in holdings):
+            notes.append("Prices come from a synthetic demo source: not real market values.")
+        out = [
+            PositionOut(
+                asset_id=h.position.asset_id,
+                symbol=h.history.symbol,
+                currency=h.history.currency,
+                quantity=h.position.quantity,
+                average_cost=h.position.average_cost or Decimal("0"),
+                cost_basis=h.position.cost_basis,
+                realized_pnl=h.position.realized_pnl,
+                last_price=h.last_price,
+                last_price_date=h.last_price_date.date() if h.last_price_date is not None else None,
+                market_value=h.value_native,
+                unrealized_pnl=(
+                    h.value_native - float(h.position.cost_basis)
+                    if h.value_native is not None
+                    else None
+                ),
+                market_value_base=h.value_base,
+                weight=(h.value_base / total if h.value_base is not None and total > 0 else None),
+                synthetic_data=h.history.synthetic,
+            )
+            for h in holdings
+        ]
+        return PortfolioSummary(
+            portfolio_id=portfolio.id,
+            base_currency=portfolio.base_currency,
+            total_market_value_base=total,
+            positions=out,
+            notes=notes,
+        )
+
+    # ----- risk and optimization -------------------------------------------------------------
+
+    def _weights_and_returns(
+        self, portfolio: Portfolio, window: int
+    ) -> tuple[pd.Series, pd.DataFrame, dict[str, uuid.UUID], bool, list[str]]:
+        """Current weights (by label) and base-currency log returns on common dates."""
+        holdings = self._holdings(portfolio)
+        if not holdings:
+            raise UnprocessableError("The portfolio has no open positions", code="empty_portfolio")
+        if any(h.value_base is None for h in holdings):
+            raise UnprocessableError("Some positions have no price data", code="no_price_data")
+        total = sum(h.value_base for h in holdings if h.value_base is not None)
+
+        labels: dict[str, uuid.UUID] = {}
+        values: dict[str, float] = {}
+        series: dict[str, pd.Series] = {}
+        for h in holdings:
+            label = h.history.symbol
+            if label in labels:
+                label = f"{label}#{str(h.position.asset_id)[:8]}"
+            labels[label] = h.position.asset_id
+            values[label] = h.value_base or 0.0
+            prices = h.history.frame["adjusted_close"]
+            if h.history.currency != portfolio.base_currency:
+                fx = fx_to_base(self._history, h.history.currency, portfolio.base_currency)
+                prices = convert_prices(prices, fx)
+            series[label] = prices
+
+        aligned = pd.concat(series, axis=1, join="inner")
+        returns = pd.concat({c: log_returns(aligned[c]) for c in aligned.columns}, axis=1)
+        try:
+            risk.ensure_observations(returns.iloc[:, 0], window)
+        except risk.InsufficientDataError as exc:
+            raise UnprocessableError(
+                f"Not enough shared history: {exc.available} daily returns on dates where every "
+                f"holding has a price, {exc.required} needed for this window",
+                code="insufficient_data",
+                details={"available": exc.available, "required": exc.required},
+            ) from exc
+        returns = returns.tail(window)
+        weights = pd.Series({k: v / total for k, v in values.items()})
+        synthetic = any(h.history.synthetic for h in holdings)
+        notes = [
+            f"Historical simulation on {window} daily returns of the portfolio's current weights "
+            f"held constant (rebalanced daily), measured in {portfolio.base_currency}.",
+        ]
+        if synthetic:
+            notes.append("Prices come from a synthetic demo source: not real market risk.")
+        return weights, returns, labels, synthetic, notes
+
+    def risk(
+        self,
+        portfolio_id: uuid.UUID,
+        *,
+        window: int,
+        confidence: float,
+        risk_free_rate: float,
+    ) -> PortfolioRiskOut:
+        portfolio = self.get_portfolio(portfolio_id)
+        weights, returns, labels, synthetic, notes = self._weights_and_returns(portfolio, window)
+        series = quant_portfolio.portfolio_log_returns(returns, weights)
+        drawdown = risk.max_drawdown(series)
+        shares = quant_portfolio.risk_contributions(returns, weights)
+        correlation = returns.corr()
+        return PortfolioRiskOut(
+            portfolio_id=portfolio.id,
+            currency=portfolio.base_currency,
+            window=window,
+            observations=len(series),
+            start_date=series.index[0].date(),
+            end_date=series.index[-1].date(),
+            synthetic_data=synthetic,
+            confidence=confidence,
+            risk_free_rate=risk_free_rate,
+            annualized_return=risk.annualized_return(series),
+            annualized_volatility=risk.annualized_volatility(series),
+            sharpe_ratio=_finite(risk.sharpe_ratio(series, risk_free_rate)),
+            sortino_ratio=_finite(risk.sortino_ratio(series, risk_free_rate)),
+            max_drawdown=MaxDrawdownOut(
+                depth=drawdown.depth,
+                peak_date=drawdown.peak_date.date() if drawdown.peak_date is not None else None,
+                trough_date=(
+                    drawdown.trough_date.date() if drawdown.trough_date is not None else None
+                ),
+            ),
+            value_at_risk_1d=risk.historical_var(series, confidence),
+            expected_shortfall_1d=risk.historical_cvar(series, confidence),
+            contributions=[
+                RiskContributionOut(
+                    asset_id=labels[label],
+                    symbol=label,
+                    weight=float(weights[label]),
+                    risk_share=float(shares[label]),
+                )
+                for label in weights.index
+            ],
+            correlations={
+                row: {col: _finite(float(correlation.loc[row, col])) for col in correlation.columns}
+                for row in correlation.index
+            },
+            notes=notes,
+        )
+
+    @staticmethod
+    def _stats(returns: pd.DataFrame, weights: pd.Series, risk_free_rate: float) -> PortfolioStats:
+        series = quant_portfolio.portfolio_log_returns(returns, weights)
+        return PortfolioStats(
+            annualized_return=risk.annualized_return(series),
+            annualized_volatility=risk.annualized_volatility(series),
+            sharpe_ratio=_finite(risk.sharpe_ratio(series, risk_free_rate)),
+        )
+
+    def optimize(
+        self,
+        portfolio_id: uuid.UUID,
+        *,
+        objective: quant_portfolio.Objective,
+        window: int,
+        max_weight: float,
+        risk_free_rate: float,
+    ) -> OptimizationOut:
+        portfolio = self.get_portfolio(portfolio_id)
+        weights, returns, labels, synthetic, notes = self._weights_and_returns(portfolio, window)
+        if len(weights) < 2:
+            raise UnprocessableError(
+                "Optimization needs at least two open positions", code="not_enough_assets"
+            )
+        try:
+            result = quant_portfolio.optimize_weights(
+                returns, objective, max_weight=max_weight, risk_free_rate=risk_free_rate
+            )
+        except quant_portfolio.OptimizationError as exc:
+            raise UnprocessableError(str(exc), code="optimization_failed") from exc
+        target = result.weights
+        notes.append(
+            "Long-only, fully invested. Expected returns and covariance come from the same "
+            "window the result is measured on, so the target is in-sample: it shows what would "
+            "have worked best, not a forecast, and it ignores trading costs and taxes."
+        )
+        return OptimizationOut(
+            portfolio_id=portfolio.id,
+            objective=objective,
+            currency=portfolio.base_currency,
+            window=window,
+            observations=len(returns),
+            max_weight=max_weight,
+            risk_free_rate=risk_free_rate,
+            converged=result.converged,
+            synthetic_data=synthetic,
+            allocations=[
+                AllocationOut(
+                    asset_id=labels[label],
+                    symbol=label,
+                    current_weight=float(weights[label]),
+                    target_weight=float(target[label]),
+                )
+                for label in weights.index
+            ],
+            current=self._stats(returns, weights, risk_free_rate),
+            target=self._stats(returns, target, risk_free_rate),
+            notes=notes,
+        )

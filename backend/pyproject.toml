@@ -15,6 +15,7 @@ dependencies = [
     "pydantic-settings>=2.16.4",
     "pyjwt>=2.15.1",
     "python-multipart>=0.0.34",
+    "scipy>=1.18.1",
     "sqlalchemy>=2.1.10",
     "tenacity>=9.2.1",
     "uvicorn[standard]>=0.55.0",
@@ -28,6 +29,7 @@ dev = [
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
+    "scipy-stubs>=1.18.1.1",
 ]
 
 [tool.pytest.ini_options]
@@ -74,6 +76,7 @@ modules = [
     "app.modules.market_data",
     "app.modules.market_analysis",
     "app.modules.risk_analysis",
+    "app.modules.portfolio",
 ]
 
 [[tool.importlinter.contracts]]

@@ -23,6 +23,8 @@ APP_TABLES = {
     "asset_provider_mappings",
     "price_bars",
     "fx_rates",
+    "portfolios",
+    "transactions",
 }
 
 

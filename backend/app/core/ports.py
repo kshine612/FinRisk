@@ -46,3 +46,8 @@ class PriceHistorySource(Protocol):
 def get_price_history_source() -> PriceHistorySource:
     """FastAPI dependency, replaced by the API layer at startup."""
     raise RuntimeError("PriceHistorySource is not wired; call app.api.wiring.wire_dependencies")
+
+
+def get_current_user_id() -> UUID:
+    """FastAPI dependency giving the authenticated user's id, replaced by the API layer."""
+    raise RuntimeError("Current user is not wired; call app.api.wiring.wire_dependencies")

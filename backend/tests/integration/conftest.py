@@ -17,9 +17,7 @@ from app.modules.auth import dependencies as auth_dependencies
 from app.modules.market_data.providers.registry import build_fx_providers, build_providers
 from app.modules.market_data.services.fx_ingestion import FxIngestionService
 from app.modules.market_data.services.ingestion import IngestionService
-from tests.helpers import API, IS_POSTGRES, TEST_DATABASE_URL, alembic_config
-
-TEST_PASSWORD = "correct-horse-battery"
+from tests.helpers import API, IS_POSTGRES, TEST_DATABASE_URL, TEST_PASSWORD, alembic_config
 
 
 @pytest.fixture(scope="session")
