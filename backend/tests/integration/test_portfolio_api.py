@@ -528,3 +528,84 @@ def test_unknown_objective_is_rejected(
         headers=auth_headers,
     )
     assert response.status_code == 422
+
+
+# ----- base-currency cost basis ---------------------------------------------------------------
+
+
+def test_cost_basis_in_base_currency_uses_the_trade_date_rate(
+    client: TestClient, auth_headers: dict[str, str], long_history: Session
+) -> None:
+    pid = create_portfolio(client, auth_headers)  # INR base
+    trade(client, auth_headers, pid, "AAPL", quantity="10", price="180", day="2024-06-03")
+    position = client.get(f"{API}/portfolios/{pid}/positions", headers=auth_headers).json()[
+        "positions"
+    ][0]
+    rates = usdinr(long_history)
+    rate_then = rates.asof(pd.Timestamp("2024-06-03"))
+    assert position["cost_basis_base"] == pytest.approx(1800 * rate_then)
+    assert position["unrealized_pnl_base"] == pytest.approx(
+        position["market_value_base"] - 1800 * rate_then
+    )
+    # Not the same as converting the asset-currency P&L at today's rate.
+    assert position["unrealized_pnl_base"] != pytest.approx(
+        position["unrealized_pnl"] * rates.iloc[-1]
+    )
+
+
+def test_a_sale_realizes_currency_movement_in_the_base_currency(
+    client: TestClient, auth_headers: dict[str, str], long_history: Session
+) -> None:
+    pid = create_portfolio(client, auth_headers)
+    trade(client, auth_headers, pid, "AAPL", quantity="10", price="180", day="2024-03-04")
+    trade(
+        client, auth_headers, pid, "AAPL", side="SELL", quantity="10", price="180", day="2024-09-02"
+    )
+    body = client.get(f"{API}/portfolios/{pid}/positions", headers=auth_headers).json()
+    rates = usdinr(long_history)
+    expected = 1800 * (
+        rates.asof(pd.Timestamp("2024-09-02")) - rates.asof(pd.Timestamp("2024-03-04"))
+    )
+    assert body["positions"] == []  # closed, but the gain still counts in the totals
+    assert body["total_realized_pnl_base"] == pytest.approx(expected)
+    assert expected != 0
+
+
+def test_weekend_trades_use_the_previous_available_rate(
+    client: TestClient, auth_headers: dict[str, str], long_history: Session
+) -> None:
+    pid = create_portfolio(client, auth_headers)
+    trade(
+        client, auth_headers, pid, "AAPL", quantity="1", price="100", day="2024-06-09"
+    )  # a Sunday
+    position = client.get(f"{API}/portfolios/{pid}/positions", headers=auth_headers).json()[
+        "positions"
+    ][0]
+    assert position["cost_basis_base"] == pytest.approx(
+        100 * usdinr(long_history).asof(pd.Timestamp("2024-06-07"))
+    )
+
+
+def test_trades_before_the_first_rate_fall_back_and_say_so(
+    client: TestClient, auth_headers: dict[str, str], long_history: Session
+) -> None:
+    pid = create_portfolio(client, auth_headers)
+    trade(client, auth_headers, pid, "AAPL", quantity="1", price="100", day="2021-06-01")
+    body = client.get(f"{API}/portfolios/{pid}/positions", headers=auth_headers).json()
+    assert body["positions"][0]["cost_basis_base"] == pytest.approx(
+        100 * usdinr(long_history).iloc[0]
+    )
+    assert any("before the first stored exchange rate" in n for n in body["notes"])
+
+
+def test_assets_in_the_base_currency_have_identical_native_and_base_pnl(
+    client: TestClient, auth_headers: dict[str, str], long_history: Session
+) -> None:
+    pid = create_portfolio(client, auth_headers)
+    trade(client, auth_headers, pid, "RELIANCE", quantity="5", price="2500", day="2024-03-04")
+    body = client.get(f"{API}/portfolios/{pid}/positions", headers=auth_headers).json()
+    position = body["positions"][0]
+    assert position["unrealized_pnl_base"] == pytest.approx(position["unrealized_pnl"])
+    assert position["cost_basis_base"] == pytest.approx(float(position["cost_basis"]))
+    assert body["total_unrealized_pnl_base"] == pytest.approx(position["unrealized_pnl_base"])
+    assert not any("before the first" in n for n in body["notes"])

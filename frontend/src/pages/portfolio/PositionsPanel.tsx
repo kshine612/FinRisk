@@ -20,7 +20,9 @@ export function PositionsPanel({ portfolioId }: { portfolioId: string }) {
       <Card>
         <div className="metrics">
           <Metric label={`Total value (${base})`} value={formatMoney(data.total_market_value_base, base)} />
-          <Metric label="Open positions" value={String(data.positions.length)} />
+          <Metric label={`Cost basis (${base})`} value={formatMoney(data.total_cost_basis_base, base)} hint="At the exchange rate on each trade date" />
+          <PnlMetric label="Unrealized P&L" value={data.total_unrealized_pnl_base} base={base} />
+          <PnlMetric label="Realized P&L" value={data.total_realized_pnl_base} base={base} hint="Includes positions you have since closed" />
         </div>
         <SyntheticBadge show={data.positions.some((p) => p.synthetic_data)} />
       </Card>
@@ -34,31 +36,38 @@ export function PositionsPanel({ portfolioId }: { portfolioId: string }) {
                 <th className="num">Quantity</th>
                 <th className="num">Avg cost</th>
                 <th className="num">Last price</th>
+                <th className="num">Cost ({base})</th>
                 <th className="num">Value ({base})</th>
-                <th className="num">Unrealized P&amp;L</th>
-                <th className="num">Realized P&amp;L</th>
+                <th className="num">Unrealized P&amp;L ({base})</th>
+                <th className="num">Return</th>
                 <th className="num">Weight</th>
               </tr>
             </thead>
             <tbody>
-              {data.positions.map((p) => (
-                <tr key={p.asset_id}>
-                  <td>
-                    {p.symbol} <span className="muted small">{p.currency}</span>
-                  </td>
-                  <td className="num">{trimDecimal(p.quantity)}</td>
-                  <td className="num">{formatMoney(p.average_cost, p.currency)}</td>
-                  <td className="num">{formatMoney(p.last_price, p.currency)}</td>
-                  <td className="num">{formatMoney(p.market_value_base, base)}</td>
-                  <td className={`num ${(p.unrealized_pnl ?? 0) < 0 ? "neg" : "pos"}`}>
-                    {formatMoney(p.unrealized_pnl, p.currency)}
-                  </td>
-                  <td className={`num ${Number(p.realized_pnl) < 0 ? "neg" : "pos"}`}>
-                    {formatMoney(p.realized_pnl, p.currency)}
-                  </td>
-                  <td className="num">{formatPercent(p.weight, 1)}</td>
-                </tr>
-              ))}
+              {data.positions.map((p) => {
+                const pnl = p.unrealized_pnl_base;
+                const ret = pnl !== null && p.cost_basis_base > 0 ? pnl / p.cost_basis_base : null;
+                return (
+                  <tr key={p.asset_id}>
+                    <td>
+                      {p.symbol} <span className="muted small">{p.currency}</span>
+                    </td>
+                    <td className="num">{trimDecimal(p.quantity)}</td>
+                    <td className="num">{formatMoney(p.average_cost, p.currency)}</td>
+                    <td className="num">{formatMoney(p.last_price, p.currency)}</td>
+                    <td className="num">{formatMoney(p.cost_basis_base, base)}</td>
+                    <td className="num">{formatMoney(p.market_value_base, base)}</td>
+                    <td
+                      className={`num ${(pnl ?? 0) < 0 ? "neg" : "pos"}`}
+                      title={`In ${p.currency}: ${formatMoney(p.unrealized_pnl, p.currency)} (price moves only)`}
+                    >
+                      {formatMoney(pnl, base)}
+                    </td>
+                    <td className={`num ${(ret ?? 0) < 0 ? "neg" : "pos"}`}>{formatPercent(ret, 1)}</td>
+                    <td className="num">{formatPercent(p.weight, 1)}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -75,5 +84,14 @@ export function PositionsPanel({ portfolioId }: { portfolioId: string }) {
         </Card>
       )}
     </>
+  );
+}
+
+function PnlMetric({ label, value, base, hint }: { label: string; value: number; base: string; hint?: string }) {
+  return (
+    <div className="metric" title={hint}>
+      <span className="metric-label">{label} ({base})</span>
+      <span className={`metric-value ${value < 0 ? "neg" : "pos"}`}>{formatMoney(value, base)}</span>
+    </div>
   );
 }

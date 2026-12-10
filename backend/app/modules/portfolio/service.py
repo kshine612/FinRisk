@@ -1,7 +1,7 @@
 import math
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pandas as pd
@@ -43,6 +43,14 @@ class _Holding:
     last_price_date: pd.Timestamp | None
     value_native: float | None
     value_base: float | None
+
+
+@dataclass
+class _Ledger:
+    positions: dict[uuid.UUID, ledger.Position]
+    histories: dict[uuid.UUID, PriceHistory]
+    fx: dict[str, pd.Series]
+    rate_fallback: bool
 
 
 class PortfolioService:
@@ -128,13 +136,49 @@ class PortfolioService:
 
     # ----- valuation -------------------------------------------------------------------------
 
-    def _holdings(self, portfolio: Portfolio) -> list[_Holding]:
-        entries = [self._entry(t) for t in self._transactions(portfolio.id)]
-        open_positions = [p for p in ledger.compute_positions(entries).values() if p.quantity > 0]
-        fx_cache: dict[str, pd.Series] = {}
+    def _rate_on(self, series: pd.Series, day: date) -> tuple[float, bool]:
+        """Rate on `day`, or the closest earlier one. Falls back to the earliest stored rate
+        when the trade predates the data; the flag says whether that happened."""
+        usable = series[series.index <= pd.Timestamp(day)]
+        if usable.empty:
+            return float(series.iloc[0]), True
+        return float(usable.iloc[-1]), False
+
+    def _ledger(self, portfolio: Portfolio) -> _Ledger:
+        transactions = self._transactions(portfolio.id)
+        histories: dict[uuid.UUID, PriceHistory] = {}
+        fx: dict[str, pd.Series] = {}
+        fallback = False
+        entries: list[ledger.Entry] = []
+        for t in transactions:
+            if t.asset_id not in histories:
+                histories[t.asset_id] = self._history.history(t.asset_id)
+            currency = histories[t.asset_id].currency
+            rate = 1.0
+            if currency != portfolio.base_currency:
+                if currency not in fx:
+                    fx[currency] = fx_to_base(self._history, currency, portfolio.base_currency)
+                rate, used_fallback = self._rate_on(fx[currency], t.trade_date)
+                fallback = fallback or used_fallback
+            entries.append(
+                ledger.Entry(
+                    t.asset_id,
+                    t.side,
+                    t.trade_date,
+                    t.quantity,
+                    t.price,
+                    t.fees,
+                    Decimal(str(rate)),
+                )  # fmt: skip
+            )
+        return _Ledger(ledger.compute_positions(entries), histories, fx, fallback)
+
+    def _holdings(self, portfolio: Portfolio, book: _Ledger | None = None) -> list[_Holding]:
+        book = book or self._ledger(portfolio)
+        open_positions = [p for p in book.positions.values() if p.quantity > 0]
         holdings: list[_Holding] = []
         for position in sorted(open_positions, key=lambda p: str(p.asset_id)):
-            history = self._history.history(position.asset_id)
+            history = book.histories[position.asset_id]
             last_price: float | None = None
             last_date: pd.Timestamp | None = None
             value_native: float | None = None
@@ -145,13 +189,7 @@ class PortfolioService:
                 value_native = last_price * float(position.quantity)
                 value_base = value_native
                 if history.currency != portfolio.base_currency:
-                    if history.currency not in fx_cache:
-                        fx_cache[history.currency] = fx_to_base(
-                            self._history, history.currency, portfolio.base_currency
-                        )
-                    rates = fx_cache[history.currency]
-                    usable = rates[rates.index <= last_date]
-                    rate = float((usable if not usable.empty else rates).iloc[-1])
+                    rate, _ = self._rate_on(book.fx[history.currency], last_date.date())
                     value_base = value_native * rate
             holdings.append(
                 _Holding(position, history, last_price, last_date, value_native, value_base)
@@ -160,13 +198,27 @@ class PortfolioService:
 
     def summary(self, portfolio_id: uuid.UUID) -> PortfolioSummary:
         portfolio = self.get_portfolio(portfolio_id)
-        holdings = self._holdings(portfolio)
+        book = self._ledger(portfolio)
+        holdings = self._holdings(portfolio, book)
         total = sum(h.value_base for h in holdings if h.value_base is not None)
+        priced = [h for h in holdings if h.value_base is not None]
+        cost_base = sum(float(h.position.cost_basis_base) for h in holdings)
+        unrealized_base = sum(
+            h.value_base - float(h.position.cost_basis_base)
+            for h in holdings
+            if h.value_base is not None
+        )
         notes = [
-            "Average cost method. Cost basis, realized and unrealized P&L are in each asset's "
-            "own currency; values converted to the base currency use the latest stored FX rate.",
+            "Average cost method. Cost basis and P&L in the base currency use the exchange rate "
+            "on each trade date, so they include currency moves; the asset-currency columns "
+            "exclude them. Current values use the latest stored rate.",
         ]
-        if any(h.value_base is None for h in holdings):
+        if book.rate_fallback:
+            notes.append(
+                "Some trades are dated before the first stored exchange rate; the earliest "
+                "stored rate was used for them."
+            )
+        if len(priced) < len(holdings):
             notes.append("Some positions have no price data and are left out of the totals.")
         if any(h.history.synthetic for h in holdings):
             notes.append("Prices come from a synthetic demo source: not real market values.")
@@ -188,6 +240,13 @@ class PortfolioService:
                     else None
                 ),
                 market_value_base=h.value_base,
+                cost_basis_base=float(h.position.cost_basis_base),
+                unrealized_pnl_base=(
+                    h.value_base - float(h.position.cost_basis_base)
+                    if h.value_base is not None
+                    else None
+                ),
+                realized_pnl_base=float(h.position.realized_pnl_base),
                 weight=(h.value_base / total if h.value_base is not None and total > 0 else None),
                 synthetic_data=h.history.synthetic,
             )
@@ -197,6 +256,11 @@ class PortfolioService:
             portfolio_id=portfolio.id,
             base_currency=portfolio.base_currency,
             total_market_value_base=total,
+            total_cost_basis_base=cost_base,
+            total_unrealized_pnl_base=unrealized_base,
+            total_realized_pnl_base=sum(
+                float(p.realized_pnl_base) for p in book.positions.values()
+            ),
             positions=out,
             notes=notes,
         )

@@ -33,7 +33,8 @@ Phase 1 (backend foundation) and Phase 2 (analytics and portfolios on demo data)
 - CI (ruff, mypy, import-linter, pytest)
 - 229 backend tests (unit and integration), run on SQLite and on PostgreSQL, plus 27 frontend tests
 
-Portfolios are private to their owner. Cost basis and P&L are in each asset's own currency.
+Portfolios are private to their owner. Base-currency cost basis and P&L use the exchange rate on each
+trade date (so they include currency moves); asset-currency figures are shown alongside.
 All results on demo data carry `synthetic_data: true`. No real vendor adapter exists yet.
 
 ## Tests

@@ -68,11 +68,13 @@ describe("PositionsPanel", () => {
         ? {
             body: {
               portfolio_id: "p1", base_currency: "INR", total_market_value_base: 200000, notes: ["Average cost method."],
+              total_cost_basis_base: 190000, total_unrealized_pnl_base: 10000, total_realized_pnl_base: -120,
               positions: [
                 {
                   asset_id: "a1", symbol: "RELIANCE", currency: "INR", quantity: "10.00000000", average_cost: "2500.000000",
                   cost_basis: "25000.000000", realized_pnl: "-120.000000", last_price: 2600, last_price_date: "2024-12-31",
-                  market_value: 26000, unrealized_pnl: 1000, market_value_base: 26000, weight: 1, synthetic_data: true,
+                  market_value: 26000, unrealized_pnl: 1000, market_value_base: 26000, cost_basis_base: 25000,
+                  unrealized_pnl_base: 1000, realized_pnl_base: -120, weight: 1, synthetic_data: true,
                 },
               ],
             },
@@ -85,14 +87,15 @@ describe("PositionsPanel", () => {
     expect(screen.getByText("100.0%")).toBeInTheDocument();
     const row = screen.getByRole("row", { name: /RELIANCE/ });
     expect(within(row).getByText("10")).toBeInTheDocument(); // trailing zeros trimmed
+    expect(within(row).getByText("4.0%")).toBeInTheDocument(); // return on cost: 1,000 / 25,000
     expect(row.querySelector(".pos")).not.toBeNull();
-    expect(row.querySelector(".neg")).not.toBeNull();
+    expect(screen.getByText(/Realized P&L/).parentElement?.querySelector(".neg")).not.toBeNull();
   });
 
   it("guides the user when there is nothing yet", async () => {
     mockApi(me, (url) =>
       url.pathname.endsWith("/positions")
-        ? { body: { portfolio_id: "p1", base_currency: "INR", total_market_value_base: 0, positions: [], notes: [] } }
+        ? { body: { portfolio_id: "p1", base_currency: "INR", total_market_value_base: 0, positions: [], notes: [], total_cost_basis_base: 0, total_unrealized_pnl_base: 0, total_realized_pnl_base: 0 } }
         : undefined,
     );
     renderApp(<PositionsPanel portfolioId="p1" />);

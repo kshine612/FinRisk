@@ -56,6 +56,10 @@ class PositionOut(BaseModel):
     market_value: float | None  # asset currency
     unrealized_pnl: float | None  # asset currency
     market_value_base: float | None
+    # Base-currency P&L uses the exchange rate on each trade date, so it includes currency moves.
+    cost_basis_base: float
+    unrealized_pnl_base: float | None
+    realized_pnl_base: float
     weight: float | None  # share of total market value in the base currency
     synthetic_data: bool
 
@@ -64,6 +68,9 @@ class PortfolioSummary(BaseModel):
     portfolio_id: uuid.UUID
     base_currency: str
     total_market_value_base: float
+    total_cost_basis_base: float
+    total_unrealized_pnl_base: float
+    total_realized_pnl_base: float  # includes positions that have since been closed
     positions: list[PositionOut]
     notes: list[str]
 

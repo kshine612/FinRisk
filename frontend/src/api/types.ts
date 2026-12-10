@@ -118,6 +118,9 @@ export interface Position {
   market_value: number | null;
   unrealized_pnl: number | null;
   market_value_base: number | null;
+  cost_basis_base: number;
+  unrealized_pnl_base: number | null;
+  realized_pnl_base: number;
   weight: number | null;
   synthetic_data: boolean;
 }
@@ -126,6 +129,9 @@ export interface PortfolioSummary {
   portfolio_id: string;
   base_currency: string;
   total_market_value_base: number;
+  total_cost_basis_base: number;
+  total_unrealized_pnl_base: number;
+  total_realized_pnl_base: number;
   positions: Position[];
   notes: string[];
 }

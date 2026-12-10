@@ -70,3 +70,53 @@ def test_fractional_units_stay_exact() -> None:
     position = compute_positions([entry("BUY", 1, "0.1", "3"), entry("BUY", 2, "0.2", "3")])[A]
     assert position.quantity == Decimal("0.3")
     assert position.cost_basis == Decimal("0.9")
+
+
+def fx_entry(side: str, day: int, qty: str, price: str, rate: str) -> Entry:
+    return Entry(
+        A, side, date(2024, 1, day), Decimal(qty), Decimal(price), Decimal("0"), Decimal(rate)
+    )
+
+
+def test_base_cost_uses_the_rate_of_each_purchase_day() -> None:
+    position = compute_positions(
+        [fx_entry("BUY", 1, "10", "100", "80"), fx_entry("BUY", 2, "10", "100", "90")]
+    )[A]
+    assert position.cost_basis == 2000  # asset currency, unaffected by the rate
+    assert position.cost_basis_base == 170000  # 1000 * 80 + 1000 * 90
+
+
+def test_a_sale_realizes_the_currency_move_as_well_as_the_price_move() -> None:
+    position = compute_positions(
+        [
+            fx_entry("BUY", 1, "10", "100", "80"),
+            fx_entry("BUY", 2, "10", "100", "90"),
+            fx_entry("SELL", 3, "10", "120", "100"),
+        ]
+    )[A]
+    assert position.realized_pnl == 200  # 1200 - 1000, in the asset's currency
+    assert position.realized_pnl_base == 35000  # 120000 proceeds - 85000 released cost
+    assert position.cost_basis_base == 85000 and position.quantity == 10
+
+
+def test_an_unchanged_price_can_still_show_a_base_currency_gain() -> None:
+    position = compute_positions(
+        [fx_entry("BUY", 1, "1", "100", "80"), fx_entry("SELL", 2, "1", "100", "85")]
+    )[A]
+    assert position.realized_pnl == 0
+    assert position.realized_pnl_base == 500
+
+
+def test_without_rates_base_equals_asset_currency() -> None:
+    position = compute_positions(
+        [entry("BUY", 1, "10", "100", "5"), entry("SELL", 2, "4", "120", "1")]
+    )[A]
+    assert position.cost_basis_base == position.cost_basis
+    assert position.realized_pnl_base == position.realized_pnl
+
+
+def test_closing_a_position_clears_base_cost() -> None:
+    position = compute_positions(
+        [fx_entry("BUY", 1, "2", "10", "80"), fx_entry("SELL", 2, "2", "10", "80")]
+    )[A]
+    assert position.cost_basis_base == 0 and position.realized_pnl_base == 0
