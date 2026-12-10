@@ -17,6 +17,7 @@ import type {
   PricePage,
   RiskMetrics,
   Transaction,
+  BacktestResult,
   Outlook,
 } from "./types";
 
@@ -160,5 +161,15 @@ export const useSimulation = (
   useQuery({
     queryKey: ["portfolio", id, "simulation", params] as const,
     queryFn: () => request<SimulationResult>(`/portfolios/${id}/simulation`, { query: params }),
+    retry: false,
+  });
+
+export const useBacktest = (
+  id: string,
+  params: { lookback: number; rebalance_every: number; cost_bps: number; max_weight: number },
+) =>
+  useQuery({
+    queryKey: ["portfolio", id, "backtest", params] as const,
+    queryFn: () => request<BacktestResult>(`/portfolios/${id}/backtest`, { query: params }),
     retry: false,
   });

@@ -224,3 +224,37 @@ class SimulationOut(BaseModel):
     max_drawdown_p95: float
     bands: list[BandPointOut]  # portfolio value in the base currency over time
     notes: list[str]
+
+
+class CurvePointOut(BaseModel):
+    date: date
+    value: float  # growth of 1.0 invested at the start
+
+
+class BacktestStrategyOut(BaseModel):
+    strategy: str
+    total_return: float
+    annualized_return: float
+    annualized_volatility: float
+    sharpe_ratio: float | None
+    max_drawdown: float
+    average_turnover: float
+    rebalances: int
+    fallbacks: int
+    final_weights: dict[str, float]
+    curve: list[CurvePointOut]
+
+
+class BacktestOut(BaseModel):
+    portfolio_id: uuid.UUID
+    currency: str
+    window: int
+    lookback: int
+    rebalance_every: int
+    cost_bps: float
+    max_weight: float
+    start_date: date
+    end_date: date
+    synthetic_data: bool
+    strategies: list[BacktestStrategyOut]
+    notes: list[str]

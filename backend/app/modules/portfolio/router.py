@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
+from app.core.exceptions import UnprocessableError
 from app.core.ports import (
     PriceHistorySource,
     get_current_user_id,
@@ -11,6 +12,7 @@ from app.core.ports import (
 )
 from app.database.session import get_db
 from app.modules.portfolio.schemas import (
+    BacktestOut,
     OptimizationOut,
     PortfolioCreate,
     PortfolioOut,
@@ -23,6 +25,7 @@ from app.modules.portfolio.schemas import (
     TransactionOut,
 )
 from app.modules.portfolio.service import PortfolioService
+from app.quant.backtest import STRATEGIES
 from app.quant.portfolio import Objective
 from app.quant.simulation import Method
 
@@ -135,4 +138,40 @@ def run_simulation(
 ) -> SimulationOut:
     return service.simulate(
         portfolio_id, horizon=horizon, paths=paths, method=method, seed=seed, window=window
+    )
+
+
+@router.get("/{portfolio_id}/backtest", response_model=BacktestOut)
+def run_backtest(
+    portfolio_id: uuid.UUID,
+    service: Service,
+    strategies: Annotated[
+        str, Query(description=f"Comma-separated. Supported: {', '.join(STRATEGIES)}")
+    ] = ",".join(STRATEGIES),
+    window: Annotated[int, Query(ge=300, le=2520, description="Most recent N daily returns")] = 756,
+    lookback: Annotated[int, Query(ge=60, le=504, description="Days used to pick weights")] = 252,
+    rebalance_every: Annotated[int, Query(ge=5, le=126, description="Trading days")] = 21,
+    cost_bps: Annotated[float, Query(ge=0.0, le=500.0)] = 0.0,
+    max_weight: Annotated[float, Query(gt=0.0, le=1.0)] = 1.0,
+) -> BacktestOut:
+    names: list[str] = []
+    for part in strategies.split(","):
+        name = part.strip().lower()
+        if name and name not in names:
+            if name not in STRATEGIES:
+                raise UnprocessableError(
+                    f"Unknown strategy {name!r}. Supported: {', '.join(STRATEGIES)}",
+                    code="unknown_strategy",
+                )
+            names.append(name)
+    if not names:
+        raise UnprocessableError("Name at least one strategy", code="unknown_strategy")
+    return service.backtest(
+        portfolio_id,
+        strategies=names,
+        window=window,
+        lookback=lookback,
+        rebalance_every=rebalance_every,
+        cost_bps=cost_bps,
+        max_weight=max_weight,
     )

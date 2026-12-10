@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { USER, apiError, mockApi, renderApp } from "../../test/utils";
 import { OptimizePanel } from "./OptimizePanel";
+import { BacktestPanel } from "./BacktestPanel";
 import { PositionsPanel } from "./PositionsPanel";
 import { SimulationPanel } from "./SimulationPanel";
 import { StressPanel } from "./StressPanel";
@@ -202,5 +203,34 @@ describe("SimulationPanel", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Run again with a new seed" }));
     await vi.waitFor(() => expect(urls.some((u) => u.searchParams.get("seed") !== "42")).toBe(true));
+  });
+});
+
+describe("BacktestPanel", () => {
+  it("compares strategies and passes the chosen settings", async () => {
+    const urls: URL[] = [];
+    const strat = (strategy: string, total_return: number) => ({
+      strategy, total_return, annualized_return: 0.05, annualized_volatility: 0.1, sharpe_ratio: 0.5, max_drawdown: 0.12,
+      average_turnover: 0.08, rebalances: 10, fallbacks: 0, final_weights: { A: 1 },
+      curve: [{ date: "2024-01-02", value: 1 }, { date: "2024-06-03", value: 1 + total_return }],
+    });
+    mockApi(me, (url) => {
+      if (!url.pathname.endsWith("/backtest")) return undefined;
+      urls.push(url);
+      return {
+        body: {
+          portfolio_id: "p1", currency: "INR", window: 756, lookback: 252, rebalance_every: 21, cost_bps: 10, max_weight: 1,
+          start_date: "2024-01-02", end_date: "2024-06-03", synthetic_data: true, notes: ["Walk-forward."],
+          strategies: [strat("equal_weight", 0.1), strat("min_variance", 0.06)],
+        },
+      };
+    });
+    renderApp(<BacktestPanel portfolioId="p1" />);
+    expect(await screen.findByRole("rowheader", { name: "Equal weight" })).toBeInTheDocument();
+    expect(screen.getByRole("rowheader", { name: "Minimum variance" })).toBeInTheDocument();
+    expect(urls[0]?.searchParams.get("cost_bps")).toBe("10");
+
+    await userEvent.selectOptions(screen.getByLabelText("Rebalance every"), "63");
+    await vi.waitFor(() => expect(urls.some((u) => u.searchParams.get("rebalance_every") === "63")).toBe(true));
   });
 });

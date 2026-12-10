@@ -16,7 +16,10 @@ from app.modules.portfolio import positions as ledger
 from app.modules.portfolio.models import Portfolio, Transaction
 from app.modules.portfolio.schemas import (
     AllocationOut,
+    BacktestOut,
+    BacktestStrategyOut,
     BandPointOut,
+    CurvePointOut,
     HistoricalWindowOut,
     MaxDrawdownOut,
     OptimizationOut,
@@ -33,8 +36,8 @@ from app.modules.portfolio.schemas import (
     StressRequest,
     TransactionCreate,
 )
+from app.quant import backtest, risk, simulation, stress
 from app.quant import portfolio as quant_portfolio
-from app.quant import risk, simulation, stress
 from app.quant.returns import convert_prices, log_returns
 
 
@@ -614,6 +617,92 @@ class PortfolioService:
                     p95=float(result.bands[95][i] * total),
                 )
                 for i, day in enumerate(result.checkpoints)
+            ],
+            notes=notes,
+        )
+
+    # ----- backtesting ------------------------------------------------------------------------
+
+    def backtest(
+        self,
+        portfolio_id: uuid.UUID,
+        *,
+        strategies: list[str],
+        window: int,
+        lookback: int,
+        rebalance_every: int,
+        cost_bps: float,
+        max_weight: float,
+    ) -> BacktestOut:
+        portfolio = self.get_portfolio(portfolio_id)
+        basis = self._weights_and_returns(portfolio, window)
+        returns, weights = basis.returns, basis.weights
+        if len(weights) < 2:
+            raise UnprocessableError(
+                "Backtesting needs at least two open positions", code="not_enough_assets"
+            )
+        if len(returns) < lookback + rebalance_every:
+            raise UnprocessableError(
+                f"{len(returns)} daily returns is too few for a lookback of {lookback} plus a "
+                f"{rebalance_every}-day holding period",
+                code="insufficient_data",
+                details={"available": len(returns), "required": lookback + rebalance_every},
+            )
+        if max_weight * len(weights) < 1 - 1e-9:
+            raise UnprocessableError(
+                f"max_weight {max_weight} cannot fully invest {len(weights)} assets",
+                code="optimization_failed",
+            )
+        results = [
+            backtest.run_backtest(
+                returns,
+                name,
+                lookback=lookback,
+                rebalance_every=rebalance_every,
+                cost_bps=cost_bps,
+                max_weight=max_weight,
+                current_weights=weights,
+            )
+            for name in strategies
+        ]
+        notes = basis.notes[1:] + [
+            f"Walk-forward: every {rebalance_every} trading days each strategy picks weights from "
+            f"the previous {lookback} days only, then holds them (weights drift between "
+            "rebalances). Trading costs: "
+            f"{cost_bps:g} basis points on the traded amount.",
+            "The 'current' strategy applies today's weights throughout, so it benefits from "
+            "knowing today's holdings: treat it as a reference line, not a fair contender.",
+            "Past results do not predict future ones. Sharpe uses a 0% risk-free rate.",
+        ]
+        return BacktestOut(
+            portfolio_id=portfolio.id,
+            currency=portfolio.base_currency,
+            window=window,
+            lookback=lookback,
+            rebalance_every=rebalance_every,
+            cost_bps=cost_bps,
+            max_weight=max_weight,
+            start_date=results[0].dates[0].date(),
+            end_date=results[0].dates[-1].date(),
+            synthetic_data=basis.synthetic,
+            strategies=[
+                BacktestStrategyOut(
+                    strategy=r.strategy,
+                    total_return=r.total_return,
+                    annualized_return=r.annualized_return,
+                    annualized_volatility=r.annualized_volatility,
+                    sharpe_ratio=r.sharpe_ratio,
+                    max_drawdown=r.max_drawdown,
+                    average_turnover=r.average_turnover,
+                    rebalances=r.rebalances,
+                    fallbacks=r.fallbacks,
+                    final_weights=r.final_weights,
+                    curve=[
+                        CurvePointOut(date=d.date(), value=v)
+                        for d, v in zip(r.dates, r.values, strict=True)
+                    ],
+                )
+                for r in results
             ],
             notes=notes,
         )

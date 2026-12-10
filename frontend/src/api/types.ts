@@ -277,3 +277,37 @@ export interface Outlook {
   synthetic_data: boolean;
   notes: string[];
 }
+
+export interface CurvePoint {
+  date: string;
+  value: number;
+}
+
+export interface BacktestStrategy {
+  strategy: string;
+  total_return: number;
+  annualized_return: number;
+  annualized_volatility: number;
+  sharpe_ratio: number | null;
+  max_drawdown: number;
+  average_turnover: number;
+  rebalances: number;
+  fallbacks: number;
+  final_weights: Record<string, number>;
+  curve: CurvePoint[];
+}
+
+export interface BacktestResult {
+  portfolio_id: string;
+  currency: string;
+  window: number;
+  lookback: number;
+  rebalance_every: number;
+  cost_bps: number;
+  max_weight: number;
+  start_date: string;
+  end_date: string;
+  synthetic_data: boolean;
+  strategies: BacktestStrategy[];
+  notes: string[];
+}
