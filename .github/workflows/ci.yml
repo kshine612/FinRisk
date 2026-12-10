@@ -74,7 +74,19 @@ jobs:
         run: docker build ./backend -t finrisk-backend
       - name: Build frontend image
         run: docker build ./frontend -t finrisk-web
-      - name: Backend image has production dependencies only
-        run: docker run --rm finrisk-backend python -c "import app.main, app.worker.celery_app"
+      - name: Backend image starts with production dependencies only
+        run: |
+          docker run --rm -e APP_ENV=production -e DATABASE_URL=sqlite:// \
+            -e JWT_SECRET_KEY=ci-only-secret-key-that-is-long-enough finrisk-backend \
+            python -c "import app.main, app.worker.celery_app"
+          if docker run --rm finrisk-backend python -c "import pytest" 2>/dev/null; then
+            echo "dev dependencies leaked into the image"; exit 1
+          fi
+      - name: Image refuses to start without a real secret
+        run: |
+          if docker run --rm -e APP_ENV=production -e DATABASE_URL=sqlite:// \
+            finrisk-backend python -c "import app.main" 2>/dev/null; then
+            echo "expected a startup failure"; exit 1
+          fi
       - name: Compose file is valid
         run: JWT_SECRET_KEY=ci-only-secret-key-that-is-long-enough docker compose --profile app config -q
