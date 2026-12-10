@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PLACEHOLDER_SECRET = "replace_with_a_long_random_secret"
@@ -24,6 +24,11 @@ class Settings(BaseSettings):
     LOGIN_RATE_LIMIT_WINDOW_SECONDS: int = 60
 
     MARKET_DATA_PROVIDER: str = "demo"
+
+    # Scheduled ingestion (Celery beat), in UTC. Weekdays only.
+    INGEST_HOUR_UTC: int = Field(default=22, ge=0, le=23)
+    INGEST_MINUTE_UTC: int = Field(default=0, ge=0, le=59)
+    INGEST_LOOKBACK_DAYS: int = Field(default=10, ge=1, le=365)
 
     # Comma-separated browser origins allowed to call the API, e.g. https://app.example.com.
     # Empty means no cross-origin access. The dev frontend uses a proxy and needs none.

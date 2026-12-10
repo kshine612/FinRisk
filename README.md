@@ -31,7 +31,7 @@ Phase 1 (backend foundation) and Phase 2 (analytics and portfolios on demo data)
   (long-only, in-sample; compares current and target allocation)
 - Modules reach each other only through ports (`app/core/ports.py`), wired in `app/api/wiring.py`
 - CI (ruff, mypy, import-linter, pytest)
-- 220 backend tests (unit and integration), run on SQLite and on PostgreSQL, plus 27 frontend tests
+- 229 backend tests (unit and integration), run on SQLite and on PostgreSQL, plus 27 frontend tests
 
 Portfolios are private to their owner. Cost basis and P&L are in each asset's own currency.
 All results on demo data carry `synthetic_data: true`. No real vendor adapter exists yet.
@@ -65,6 +65,19 @@ uv run uvicorn app.main:app --reload
 ```
 
 Open http://127.0.0.1:8000/docs. Register, then use Authorize with your email and password.
+
+### Scheduled ingestion
+
+```bash
+cd backend
+uv run celery -A app.worker.celery_app worker --loglevel=info
+uv run celery -A app.worker.celery_app beat --loglevel=info   # run exactly one beat process
+```
+
+Weekdays at `INGEST_HOUR_UTC`:`INGEST_MINUTE_UTC` (default 22:00 UTC, after the US close) the worker
+refreshes the last `INGEST_LOOKBACK_DAYS` days of prices and USDINR. The overlap picks up corrections
+and missed runs, and re-running is safe. A run with failures is retried twice, five minutes apart.
+The `ingest` command uses the same job code. Needs Redis (`docker compose up -d`).
 
 ### Web app
 

@@ -18,6 +18,7 @@ from app.core.config import get_settings
 from app.core.exceptions import AppError
 from app.database.seed import seed_reference_data
 from app.database.session import get_session_factory
+from app.jobs.ingest import run_ingestion
 from app.modules.market_data.interfaces import ProviderError
 from app.modules.market_data.providers.registry import build_fx_providers, build_providers
 from app.modules.market_data.repositories.assets import AssetRepository
@@ -87,13 +88,14 @@ def main(argv: list[str] | None = None) -> int:
             for asset in assets:
                 _print_result(service.ingest_asset(asset, start, end))
             return 0
-        results, failures = service.ingest_all(start, end)
-        for result in results:
+        summary = run_ingestion(db, get_settings().MARKET_DATA_PROVIDER, start, end)
+        for result in summary.prices:
             _print_result(result)
-        for symbol, reason in failures.items():
-            print(f"FAILED {symbol}: {reason}", file=sys.stderr)
-        fx_status = _ingest_fx(db, "USD", "INR", start, end)
-        return 1 if failures or fx_status else 0
+        for fx_result in summary.fx:
+            _print_fx_result(fx_result)
+        for name, reason in summary.failures.items():
+            print(f"FAILED {name}: {reason}", file=sys.stderr)
+        return 0 if summary.ok else 1
 
 
 if __name__ == "__main__":
