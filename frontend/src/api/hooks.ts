@@ -17,12 +17,14 @@ import type {
   PricePage,
   RiskMetrics,
   Transaction,
+  Outlook,
 } from "./types";
 
 export const keys = {
   assets: ["assets"] as const,
   prices: (id: string) => ["prices", id] as const,
   indicators: (id: string, list: string) => ["indicators", id, list] as const,
+  outlook: (id: string) => ["outlook", id] as const,
   assetRisk: (id: string, window: number, base: string) => ["asset-risk", id, window, base] as const,
   portfolios: ["portfolios"] as const,
   portfolio: (id: string) => ["portfolio", id] as const,
@@ -50,6 +52,12 @@ export const useIndicators = (assetId: string, indicators: string) =>
       request<IndicatorsOut>(`/analysis/${assetId}/indicators`, {
         query: { indicators, limit: 500 },
       }),
+  });
+
+export const useOutlook = (assetId: string) =>
+  useQuery({
+    queryKey: keys.outlook(assetId),
+    queryFn: () => request<Outlook>(`/analysis/${assetId}/outlook`),
   });
 
 export const useAssetRisk = (assetId: string, window: number, baseCurrency: string) =>

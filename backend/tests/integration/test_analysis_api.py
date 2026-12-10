@@ -207,3 +207,28 @@ def test_invalid_return_parameters_are_rejected(
     assert client.get(url, params={"period": "hourly"}, headers=auth_headers).status_code == 422
     assert client.get(url, params={"limit": 0}, headers=auth_headers).status_code == 422
     assert client.get(url, params={"limit": 5000}, headers=auth_headers).status_code == 422
+
+
+def test_outlook_scorecard(
+    client: TestClient, auth_headers: dict[str, str], long_history: Session
+) -> None:
+    aid = find_asset_id(client, auth_headers, "AAPL")
+    response = client.get(f"{API}/analysis/{aid}/outlook", headers=auth_headers)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["symbol"] == "AAPL" and body["synthetic_data"] is True
+    assert 0 <= body["score"] <= 100
+    assert body["label"] in {"Strong", "Positive", "Neutral", "Weak", "Poor"}
+    assert [f["name"] for f in body["factors"]] == [
+        "momentum", "trend", "volatility", "drawdown", "rsi",
+    ]  # fmt: skip
+    assert sum(f["weight"] for f in body["factors"]) == pytest.approx(1.0)
+
+
+def test_outlook_needs_enough_history(
+    client: TestClient, auth_headers: dict[str, str], ingested: Session
+) -> None:
+    aid = find_asset_id(client, auth_headers, "AAPL")
+    response = client.get(f"{API}/analysis/{aid}/outlook", headers=auth_headers)
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "insufficient_data"

@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 
 from app.core.ports import PriceHistorySource, get_price_history_source
-from app.modules.market_analysis.schemas import IndicatorsOut, ReturnsOut
+from app.modules.market_analysis.schemas import IndicatorsOut, OutlookOut, ReturnsOut
 from app.modules.market_analysis.service import (
     SUPPORTED_HELP,
     MarketAnalysisService,
@@ -43,3 +43,8 @@ def get_returns(
     return MarketAnalysisService(history).returns(
         asset_id, period, start=start, end=end, limit=limit
     )
+
+
+@router.get("/{asset_id}/outlook", response_model=OutlookOut)
+def get_outlook(asset_id: uuid.UUID, history: HistorySource) -> OutlookOut:
+    return MarketAnalysisService(history).outlook(asset_id)

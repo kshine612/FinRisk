@@ -5,16 +5,20 @@ from uuid import UUID
 
 import pandas as pd
 
-from app.core.exceptions import AppError, NotFoundError
+from app.core.exceptions import AppError, NotFoundError, UnprocessableError
 from app.core.ports import PriceHistory, PriceHistorySource
 from app.modules.market_analysis.schemas import (
     IndicatorRow,
     IndicatorsOut,
+    OutlookFactorOut,
+    OutlookOut,
     ReturnRow,
     ReturnsOut,
 )
 from app.quant import indicators as ind
 from app.quant.returns import Period, log_returns, period_prices, simple_returns
+from app.quant.risk import InsufficientDataError
+from app.quant.scorecard import MIN_HISTORY, score_prices
 
 MAX_INDICATORS = 10
 _WINDOWED = re.compile(r"^(sma|ema|rsi|atr)_(\d{1,3})$")
@@ -139,4 +143,30 @@ class MarketAnalysisService:
             period=period,
             synthetic_data=history.synthetic,
             rows=rows,
+        )
+
+    def outlook(self, asset_id: UUID) -> OutlookOut:
+        history = self._load(asset_id, None, None)
+        prices = history.frame["adjusted_close"]
+        try:
+            card = score_prices(prices)
+        except InsufficientDataError as exc:
+            raise UnprocessableError(
+                f"Not enough history: {exc.available} daily returns, {MIN_HISTORY} needed",
+                code="insufficient_data",
+                details={"available": exc.available, "required": MIN_HISTORY},
+            ) from exc
+        return OutlookOut(
+            asset_id=history.asset_id,
+            symbol=history.symbol,
+            as_of=prices.index[-1].date(),
+            score=card.score,
+            label=card.label,
+            factors=[OutlookFactorOut(**vars(f)) for f in card.factors],
+            synthetic_data=history.synthetic,
+            notes=[
+                "A description of recent price behaviour, not a forecast or investment advice.",
+                "Factors are weighted: momentum 30%, trend 25%, volatility 15%, "
+                "drawdown 15%, RSI 15%.",
+            ],
         )

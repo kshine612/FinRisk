@@ -34,3 +34,22 @@ class ReturnsOut(BaseModel):
     price_basis: str = "adjusted_close"
     synthetic_data: bool
     rows: list[ReturnRow]
+
+
+class OutlookFactorOut(BaseModel):
+    name: str
+    weight: float
+    score: float
+    value: float
+    explanation: str
+
+
+class OutlookOut(BaseModel):
+    asset_id: uuid.UUID
+    symbol: str
+    as_of: date
+    score: float
+    label: str
+    factors: list[OutlookFactorOut]
+    synthetic_data: bool
+    notes: list[str]

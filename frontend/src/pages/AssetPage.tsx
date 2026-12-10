@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 
 import { useAssetRisk, useAssets, useIndicators, usePrices } from "../api/hooks";
 import { COLORS, TimeSeriesChart, type ChartRow, type SeriesSpec } from "../components/charts";
+import { OutlookCard } from "./OutlookCard";
 import { Card, Empty, ErrorNotice, Loading, Metric, Notes, SyntheticBadge } from "../components/ui";
 import { formatDate, formatNumber, formatPercent } from "../format";
 
@@ -74,6 +75,8 @@ export function AssetPage() {
       <ErrorNotice error={prices.error ?? assets.error} />
       {(prices.isLoading || assets.isLoading) && <Loading />}
       {noPrices && <Empty>No prices stored for this asset yet. Run the ingest command on the backend.</Empty>}
+
+      {assetId && !noPrices && <OutlookCard assetId={assetId} />}
 
       {rows.length > 0 && (
         <Card

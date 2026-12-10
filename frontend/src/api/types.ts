@@ -258,3 +258,22 @@ export interface SimulationResult {
   bands: BandPoint[];
   notes: string[];
 }
+
+export interface OutlookFactor {
+  name: string;
+  weight: number;
+  score: number;
+  value: number;
+  explanation: string;
+}
+
+export interface Outlook {
+  asset_id: string;
+  symbol: string;
+  as_of: string;
+  score: number;
+  label: string;
+  factors: OutlookFactor[];
+  synthetic_data: boolean;
+  notes: string[];
+}
