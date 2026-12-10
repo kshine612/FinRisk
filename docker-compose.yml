@@ -33,6 +33,78 @@ services:
       timeout: 5s
       retries: 5
 
+  # ---- Application services. Start with: docker compose --profile app up -d --build ----------
+  # They are behind a profile so a plain `docker compose up -d` still starts only the databases
+  # for local development on the host.
+
+  migrate:
+    profiles: ["app"]
+    build: ./backend
+    image: finrisk-backend
+    environment: &app-env
+      APP_ENV: ${APP_ENV:-production}
+      DEBUG: "false"
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-finrisk}:${POSTGRES_PASSWORD:-finrisk_dev}@postgres:5432/${POSTGRES_DB:-finrisk}
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-}  # the app refuses to start without a real secret
+      MARKET_DATA_PROVIDER: ${MARKET_DATA_PROVIDER:-demo}
+      INGEST_HOUR_UTC: ${INGEST_HOUR_UTC:-22}
+      INGEST_MINUTE_UTC: ${INGEST_MINUTE_UTC:-0}
+      INGEST_LOOKBACK_DAYS: ${INGEST_LOOKBACK_DAYS:-10}
+    # Seeding is idempotent, so this is safe on every start.
+    command: ["sh", "-c", "alembic upgrade head && python -m app.cli seed"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    profiles: ["app"]
+    image: finrisk-backend
+    environment: *app-env
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker:
+    profiles: ["app"]
+    image: finrisk-backend
+    environment: *app-env
+    command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=info", "--concurrency=2"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Run exactly one beat process; scaling this service would schedule every job twice.
+  beat:
+    profiles: ["app"]
+    image: finrisk-backend
+    environment: *app-env
+    command: ["celery", "-A", "app.worker.celery_app", "beat", "--loglevel=info", "--schedule=/tmp/celerybeat-schedule"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    profiles: ["app"]
+    build: ./frontend
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      - api
+    restart: unless-stopped
+
 volumes:
   finrisk_postgres_data:
   finrisk_redis_data:

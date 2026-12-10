@@ -65,3 +65,16 @@ jobs:
         run: npm run build
       - name: Tests
         run: npm test
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build backend image
+        run: docker build ./backend -t finrisk-backend
+      - name: Build frontend image
+        run: docker build ./frontend -t finrisk-web
+      - name: Backend image has production dependencies only
+        run: docker run --rm finrisk-backend python -c "import app.main, app.worker.celery_app"
+      - name: Compose file is valid
+        run: JWT_SECRET_KEY=ci-only-secret-key-that-is-long-enough docker compose --profile app config -q

@@ -66,6 +66,21 @@ uv run uvicorn app.main:app --reload
 
 Open http://127.0.0.1:8000/docs. Register, then use Authorize with your email and password.
 
+### Everything in Docker
+
+```bash
+cp .env.example .env            # set JWT_SECRET_KEY to a long random value (the app refuses to start otherwise)
+docker compose --profile app up -d --build
+docker compose --profile app run --rm migrate python -m app.cli ingest   # one-off history backfill
+```
+
+Starts PostgreSQL, Redis, a one-shot `migrate` job (migrations and seed data), the API on
+http://127.0.0.1:8000, a Celery worker, one Celery beat scheduler, and the web app on
+http://127.0.0.1:8080 (nginx, which proxies `/api` to the API, so no CORS setup is needed).
+Without `--profile app`, `docker compose up -d` starts only the databases for local development.
+All containers read the same `.env`; inside Docker the database and Redis hosts are set to the
+service names automatically. The images are built in CI but have not been run end to end yet.
+
 ### Scheduled ingestion
 
 ```bash
