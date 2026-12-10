@@ -179,3 +179,82 @@ export interface Optimization {
   target: PortfolioStats;
   notes: string[];
 }
+
+export interface Shock {
+  name: string;
+  equity: number;
+  gold: number;
+  fx: number;
+}
+
+export interface PositionImpact {
+  asset_id: string;
+  symbol: string;
+  change_base: number;
+  change_pct: number;
+}
+
+export interface Scenario {
+  name: string;
+  description: string;
+  custom: boolean;
+  equity: number;
+  gold: number;
+  fx: number;
+  change_base: number;
+  change_pct: number;
+  value_after_base: number;
+  positions: PositionImpact[];
+}
+
+export interface HistoricalWindow {
+  horizon_days: number;
+  worst_return: number;
+  change_base: number;
+  start_date: string;
+  end_date: string;
+}
+
+export interface StressResult {
+  portfolio_id: string;
+  currency: string;
+  total_value_base: number;
+  window: number;
+  observations: number;
+  synthetic_data: boolean;
+  scenarios: Scenario[];
+  historical: HistoricalWindow[];
+  notes: string[];
+}
+
+export type SimulationMethod = "bootstrap" | "normal";
+
+export interface BandPoint {
+  day: number;
+  p5: number;
+  p25: number;
+  p50: number;
+  p75: number;
+  p95: number;
+}
+
+export interface SimulationResult {
+  portfolio_id: string;
+  currency: string;
+  start_value_base: number;
+  horizon: number;
+  paths: number;
+  method: SimulationMethod;
+  seed: number;
+  window: number;
+  observations: number;
+  synthetic_data: boolean;
+  expected_return: number;
+  probability_of_loss: number;
+  expected_shortfall_5pct: number;
+  terminal_value_base: Record<string, number>;
+  max_drawdown_median: number;
+  max_drawdown_p95: number;
+  bands: BandPoint[];
+  notes: string[];
+}

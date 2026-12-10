@@ -137,3 +137,90 @@ class OptimizationOut(BaseModel):
     current: PortfolioStats
     target: PortfolioStats
     notes: list[str]
+
+
+class ShockIn(BaseModel):
+    """A hypothetical shock. Values are fractional changes: -0.2 is a 20% fall."""
+
+    name: str = Field(min_length=1, max_length=60)
+    equity: float = Field(default=0.0, ge=-0.99, le=5.0, description="Equity price change")
+    gold: float = Field(default=0.0, ge=-0.99, le=5.0, description="Gold price change")
+    fx: float = Field(
+        default=0.0, ge=-0.9, le=5.0, description="Foreign currencies against the base currency"
+    )
+
+
+class StressRequest(BaseModel):
+    scenarios: list[ShockIn] = Field(default_factory=list, max_length=10)
+    include_standard: bool = True
+    window: int = Field(default=504, ge=250, le=2520)
+
+
+class PositionImpactOut(BaseModel):
+    asset_id: uuid.UUID
+    symbol: str
+    change_base: float
+    change_pct: float
+
+
+class ScenarioOut(BaseModel):
+    name: str
+    description: str
+    custom: bool
+    equity: float
+    gold: float
+    fx: float
+    change_base: float
+    change_pct: float
+    value_after_base: float
+    positions: list[PositionImpactOut]
+
+
+class HistoricalWindowOut(BaseModel):
+    horizon_days: int
+    worst_return: float
+    change_base: float  # that return applied to today's value
+    start_date: date
+    end_date: date
+
+
+class StressOut(BaseModel):
+    portfolio_id: uuid.UUID
+    currency: str
+    total_value_base: float
+    window: int
+    observations: int
+    synthetic_data: bool
+    scenarios: list[ScenarioOut]
+    historical: list[HistoricalWindowOut]
+    notes: list[str]
+
+
+class BandPointOut(BaseModel):
+    day: int
+    p5: float
+    p25: float
+    p50: float
+    p75: float
+    p95: float
+
+
+class SimulationOut(BaseModel):
+    portfolio_id: uuid.UUID
+    currency: str
+    start_value_base: float
+    horizon: int
+    paths: int
+    method: str
+    seed: int
+    window: int
+    observations: int
+    synthetic_data: bool
+    expected_return: float
+    probability_of_loss: float
+    expected_shortfall_5pct: float  # average loss over the worst 5% of paths
+    terminal_value_base: dict[str, float]  # percentile label -> value
+    max_drawdown_median: float
+    max_drawdown_p95: float
+    bands: list[BandPointOut]  # portfolio value in the base currency over time
+    notes: list[str]

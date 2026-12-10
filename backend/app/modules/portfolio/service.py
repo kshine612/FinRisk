@@ -16,18 +16,25 @@ from app.modules.portfolio import positions as ledger
 from app.modules.portfolio.models import Portfolio, Transaction
 from app.modules.portfolio.schemas import (
     AllocationOut,
+    BandPointOut,
+    HistoricalWindowOut,
     MaxDrawdownOut,
     OptimizationOut,
     PortfolioCreate,
     PortfolioRiskOut,
     PortfolioStats,
     PortfolioSummary,
+    PositionImpactOut,
     PositionOut,
     RiskContributionOut,
+    ScenarioOut,
+    SimulationOut,
+    StressOut,
+    StressRequest,
     TransactionCreate,
 )
 from app.quant import portfolio as quant_portfolio
-from app.quant import risk
+from app.quant import risk, simulation, stress
 from app.quant.returns import convert_prices, log_returns
 
 
@@ -43,6 +50,45 @@ class _Holding:
     last_price_date: pd.Timestamp | None
     value_native: float | None
     value_base: float | None
+
+
+HISTORICAL_HORIZONS = (1, 5, 21)
+STANDARD_SCENARIOS = [
+    stress.Shock("Equity sell-off", "Equities fall 20%; gold unchanged", equity=-0.20),
+    stress.Shock("Severe crash", "Equities fall 35% while gold gains 5%", equity=-0.35, gold=0.05),
+    stress.Shock("Gold rally", "Gold rises 15%", gold=0.15),
+    stress.Shock("Gold slump", "Gold falls 15%", gold=-0.15),
+    stress.Shock(
+        "Base currency weakens 5%",
+        "Foreign-currency assets are worth 5% more in the base currency",
+        fx=0.05,
+    ),
+    stress.Shock(
+        "Base currency strengthens 5%",
+        "Foreign-currency assets are worth 5% less in the base currency",
+        fx=-0.05,
+    ),
+    stress.Shock(
+        "Stagflation",
+        "Equities fall 15%, gold gains 10%, foreign currencies gain 3%",
+        equity=-0.15,
+        gold=0.10,
+        fx=0.03,
+    ),  # fmt: skip
+]
+
+
+@dataclass
+class _Basis:
+    """What risk-style calculations share: weights, aligned returns and the holdings behind them."""
+
+    weights: pd.Series  # current weights by label
+    returns: pd.DataFrame  # base-currency log returns on dates every holding has a price
+    labels: dict[str, uuid.UUID]
+    synthetic: bool
+    notes: list[str]
+    holdings: dict[str, _Holding]
+    total_value: float
 
 
 @dataclass
@@ -267,9 +313,7 @@ class PortfolioService:
 
     # ----- risk and optimization -------------------------------------------------------------
 
-    def _weights_and_returns(
-        self, portfolio: Portfolio, window: int
-    ) -> tuple[pd.Series, pd.DataFrame, dict[str, uuid.UUID], bool, list[str]]:
+    def _weights_and_returns(self, portfolio: Portfolio, window: int) -> _Basis:
         """Current weights (by label) and base-currency log returns on common dates."""
         holdings = self._holdings(portfolio)
         if not holdings:
@@ -313,7 +357,11 @@ class PortfolioService:
         ]
         if synthetic:
             notes.append("Prices come from a synthetic demo source: not real market risk.")
-        return weights, returns, labels, synthetic, notes
+        by_label = {
+            label: next(h for h in holdings if h.position.asset_id == asset_id)
+            for label, asset_id in labels.items()
+        }
+        return _Basis(weights, returns, labels, synthetic, notes, by_label, float(total))
 
     def risk(
         self,
@@ -324,7 +372,9 @@ class PortfolioService:
         risk_free_rate: float,
     ) -> PortfolioRiskOut:
         portfolio = self.get_portfolio(portfolio_id)
-        weights, returns, labels, synthetic, notes = self._weights_and_returns(portfolio, window)
+        basis = self._weights_and_returns(portfolio, window)
+        weights, returns, labels = basis.weights, basis.returns, basis.labels
+        synthetic, notes = basis.synthetic, basis.notes
         series = quant_portfolio.portfolio_log_returns(returns, weights)
         drawdown = risk.max_drawdown(series)
         shares = quant_portfolio.risk_contributions(returns, weights)
@@ -387,7 +437,9 @@ class PortfolioService:
         risk_free_rate: float,
     ) -> OptimizationOut:
         portfolio = self.get_portfolio(portfolio_id)
-        weights, returns, labels, synthetic, notes = self._weights_and_returns(portfolio, window)
+        basis = self._weights_and_returns(portfolio, window)
+        weights, returns, labels = basis.weights, basis.returns, basis.labels
+        synthetic, notes = basis.synthetic, basis.notes
         if len(weights) < 2:
             raise UnprocessableError(
                 "Optimization needs at least two open positions", code="not_enough_assets"
@@ -425,5 +477,143 @@ class PortfolioService:
             ],
             current=self._stats(returns, weights, risk_free_rate),
             target=self._stats(returns, target, risk_free_rate),
+            notes=notes,
+        )
+
+    # ----- stress testing and simulation -----------------------------------------------------
+
+    def stress(self, portfolio_id: uuid.UUID, request: StressRequest) -> StressOut:
+        portfolio = self.get_portfolio(portfolio_id)
+        basis = self._weights_and_returns(portfolio, request.window)
+        weights, returns, labels = basis.weights, basis.returns, basis.labels
+        synthetic, notes, by_label, total = (
+            basis.synthetic, basis.notes, basis.holdings, basis.total_value,
+        )  # fmt: skip
+        exposures = [
+            stress.Exposure(
+                label,
+                by_label[label].history.asset_class,
+                by_label[label].history.currency,
+                by_label[label].value_base or 0.0,
+            )  # fmt: skip
+            for label in weights.index
+        ]
+        shocks = [(s, False) for s in (STANDARD_SCENARIOS if request.include_standard else [])]
+        shocks += [
+            (stress.Shock(c.name, "Custom scenario", c.equity, c.gold, c.fx), True)
+            for c in request.scenarios
+        ]
+        scenarios: list[ScenarioOut] = []
+        for shock, custom in shocks:
+            impact = stress.apply_shock(exposures, shock, portfolio.base_currency)
+            scenarios.append(
+                ScenarioOut(
+                    name=shock.name,
+                    description=shock.description,
+                    custom=custom,
+                    equity=shock.equity,
+                    gold=shock.gold,
+                    fx=shock.fx,
+                    change_base=impact.change_base,
+                    change_pct=impact.change_pct,
+                    value_after_base=total + impact.change_base,
+                    positions=[
+                        PositionImpactOut(
+                            asset_id=labels[p.key],
+                            symbol=p.key,
+                            change_base=p.change_base,
+                            change_pct=p.change_pct,
+                        )  # fmt: skip
+                        for p in impact.positions
+                    ],
+                )
+            )
+        series = quant_portfolio.portfolio_log_returns(returns, weights)
+        historical = [
+            HistoricalWindowOut(
+                horizon_days=w.horizon,
+                worst_return=w.simple_return,
+                change_base=w.simple_return * total,
+                start_date=w.start_date,
+                end_date=w.end_date,
+            )  # fmt: skip
+            for w in stress.worst_windows(series, HISTORICAL_HORIZONS)
+        ]
+        notes.append(
+            "Hypothetical scenarios are assumptions, not forecasts: each applies a one-off price "
+            "change to every asset of that class at once. The historical rows replay the worst "
+            "windows in the sample on today's weights; the future can be worse."
+        )
+        return StressOut(
+            portfolio_id=portfolio.id,
+            currency=portfolio.base_currency,
+            total_value_base=total,
+            window=request.window,
+            observations=len(returns),
+            synthetic_data=synthetic,
+            scenarios=scenarios,
+            historical=historical,
+            notes=notes,
+        )
+
+    def simulate(
+        self,
+        portfolio_id: uuid.UUID,
+        *,
+        horizon: int,
+        paths: int,
+        method: simulation.Method,
+        seed: int,
+        window: int,
+    ) -> SimulationOut:
+        portfolio = self.get_portfolio(portfolio_id)
+        basis = self._weights_and_returns(portfolio, window)
+        weights, returns, total = basis.weights, basis.returns, basis.total_value
+        synthetic, notes = basis.synthetic, basis.notes
+        result = simulation.simulate_portfolio(
+            returns, weights, horizon=horizon, paths=paths, method=method, seed=seed
+        )
+        notes.append(
+            f"{paths:,} simulated paths of {horizon} trading days "
+            + (
+                "resampled from historical days (keeps correlations and fat tails, treats days as "
+                "independent)."
+                if method == "bootstrap"
+                else "drawn from a normal distribution fitted to the history (understates extreme "
+                "days)."
+            )
+            + " Results are illustrative, not a forecast. The seed makes them repeatable."
+        )
+        return SimulationOut(
+            portfolio_id=portfolio.id,
+            currency=portfolio.base_currency,
+            start_value_base=total,
+            horizon=horizon,
+            paths=paths,
+            method=method,
+            seed=seed,
+            window=window,
+            observations=len(returns),
+            synthetic_data=synthetic,
+            expected_return=result.expected_return,
+            probability_of_loss=result.probability_of_loss,
+            expected_shortfall_5pct=result.expected_shortfall(0.05),
+            terminal_value_base={
+                f"p{level}": result.terminal_percentile(level) * total
+                for level in simulation.BAND_LEVELS
+            },
+            max_drawdown_median=result.drawdown_percentile(50),
+            max_drawdown_p95=result.drawdown_percentile(95),
+            bands=[
+                BandPointOut(
+                    day=int(day),
+                    p5=float(result.bands[5][i] * total),
+                    p25=float(result.bands[25][i] * total),
+                    p50=float(result.bands[50][i] * total),
+                    p75=float(result.bands[75][i] * total),
+                    p95=float(result.bands[95][i] * total),
+                )
+                for i, day in enumerate(result.checkpoints)
+            ],
             notes=notes,
         )

@@ -45,6 +45,7 @@ class MarketDataPriceHistory:
             asset_id=asset.id,
             symbol=asset.symbol,
             currency=asset.currency,
+            asset_class=asset.asset_class,
             frame=frame,
             synthetic=bool(bars) and self._service.has_synthetic_data(asset_id, self.interval),
         )

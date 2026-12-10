@@ -3,6 +3,7 @@ from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 from alembic.config import Config
 from fastapi.testclient import TestClient
@@ -103,3 +104,41 @@ class FakeFxProvider:
 def find_asset_id(client: "TestClient", headers: dict[str, str], symbol: str) -> str:
     assets = client.get(f"{API}/assets", headers=headers).json()
     return next(a["id"] for a in assets if a["symbol"] == symbol)
+
+
+SEED_DAY = "2024-01-02"
+
+
+def create_portfolio(
+    client: TestClient, headers: dict[str, str], name: str = "Core", base: str = "INR"
+) -> str:
+    response = client.post(
+        f"{API}/portfolios", json={"name": name, "base_currency": base}, headers=headers
+    )
+    assert response.status_code == 201, response.text
+    return str(response.json()["id"])
+
+
+def trade(
+    client: TestClient,
+    headers: dict[str, str],
+    portfolio_id: str,
+    symbol: str,
+    side: str = "BUY",
+    quantity: str = "10",
+    price: str = "100",
+    day: str = SEED_DAY,
+    fees: str = "0",
+) -> Any:
+    return client.post(
+        f"{API}/portfolios/{portfolio_id}/transactions",
+        json={
+            "asset_id": find_asset_id(client, headers, symbol),
+            "side": side,
+            "trade_date": day,
+            "quantity": quantity,
+            "price": price,
+            "fees": fees,
+        },
+        headers=headers,
+    )

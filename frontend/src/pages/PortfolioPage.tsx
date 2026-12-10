@@ -6,6 +6,8 @@ import { ErrorNotice, Loading } from "../components/ui";
 import { OptimizePanel } from "./portfolio/OptimizePanel";
 import { PositionsPanel } from "./portfolio/PositionsPanel";
 import { RiskPanel } from "./portfolio/RiskPanel";
+import { SimulationPanel } from "./portfolio/SimulationPanel";
+import { StressPanel } from "./portfolio/StressPanel";
 import { TransactionsPanel } from "./portfolio/TransactionsPanel";
 
 const TABS = [
@@ -13,6 +15,8 @@ const TABS = [
   { id: "transactions", label: "Transactions" },
   { id: "risk", label: "Risk" },
   { id: "optimize", label: "Optimize" },
+  { id: "stress", label: "Stress test" },
+  { id: "simulation", label: "Simulation" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
@@ -62,6 +66,8 @@ export function PortfolioPage() {
         {tab === "transactions" && <TransactionsPanel portfolioId={portfolioId} />}
         {tab === "risk" && <RiskPanel portfolioId={portfolioId} />}
         {tab === "optimize" && <OptimizePanel portfolioId={portfolioId} />}
+        {tab === "stress" && <StressPanel portfolioId={portfolioId} />}
+        {tab === "simulation" && <SimulationPanel portfolioId={portfolioId} />}
       </div>
     </>
   );

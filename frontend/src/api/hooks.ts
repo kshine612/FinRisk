@@ -9,6 +9,10 @@ import type {
   Optimization,
   Portfolio,
   PortfolioRisk,
+  SimulationMethod,
+  SimulationResult,
+  Shock,
+  StressResult,
   PortfolioSummary,
   PricePage,
   RiskMetrics,
@@ -126,5 +130,27 @@ export const useOptimization = (
         query: { objective, max_weight: maxWeight, window },
       }),
     enabled,
+    retry: false,
+  });
+
+export const useStress = (id: string, custom: Shock[], includeStandard: boolean) =>
+  useQuery({
+    queryKey: ["portfolio", id, "stress", custom, includeStandard] as const,
+    // A POST because of the request body, but it only reads: nothing is stored.
+    queryFn: () =>
+      request<StressResult>(`/portfolios/${id}/stress`, {
+        method: "POST",
+        json: { scenarios: custom, include_standard: includeStandard },
+      }),
+    retry: false,
+  });
+
+export const useSimulation = (
+  id: string,
+  params: { horizon: number; paths: number; method: SimulationMethod; seed: number },
+) =>
+  useQuery({
+    queryKey: ["portfolio", id, "simulation", params] as const,
+    queryFn: () => request<SimulationResult>(`/portfolios/${id}/simulation`, { query: params }),
     retry: false,
   });

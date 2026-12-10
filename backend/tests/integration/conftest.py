@@ -17,7 +17,15 @@ from app.modules.auth import dependencies as auth_dependencies
 from app.modules.market_data.providers.registry import build_fx_providers, build_providers
 from app.modules.market_data.services.fx_ingestion import FxIngestionService
 from app.modules.market_data.services.ingestion import IngestionService
-from tests.helpers import API, IS_POSTGRES, TEST_DATABASE_URL, TEST_PASSWORD, alembic_config
+from tests.helpers import (
+    API,
+    IS_POSTGRES,
+    TEST_DATABASE_URL,
+    TEST_PASSWORD,
+    alembic_config,
+    create_portfolio,
+    trade,
+)
 
 
 @pytest.fixture(scope="session")
@@ -119,3 +127,19 @@ def long_history(seeded: Session) -> Session:
     assert failures == {}
     FxIngestionService(seeded, build_fx_providers()).ingest_pair("demo", "USD", "INR", start, end)
     return seeded
+
+
+@pytest.fixture
+def holdings(client: TestClient, auth_headers: dict[str, str], long_history: Session) -> str:
+    """A portfolio in INR holding one Indian equity, one US equity and spot gold."""
+    pid = create_portfolio(client, auth_headers)
+    for symbol, quantity, price in [
+        ("RELIANCE", "50", "2500"),
+        ("AAPL", "10", "180"),
+        ("XAUUSD", "2", "2000"),
+    ]:
+        assert (
+            trade(client, auth_headers, pid, symbol, quantity=quantity, price=price).status_code
+            == 201
+        )
+    return pid

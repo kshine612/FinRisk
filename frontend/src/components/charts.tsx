@@ -2,6 +2,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   Legend,
   Line,
   LineChart,
@@ -120,6 +121,100 @@ export function PercentBarChart({
           {bars.map((b) => (
             <Bar key={b.key} dataKey={b.key} name={b.label} fill={b.color} isAnimationActive={false} />
           ))}
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+export interface FanPoint {
+  day: number;
+  p5: number;
+  p25: number;
+  p50: number;
+  p75: number;
+  p95: number;
+}
+
+export function FanChart({
+  points,
+  startValue,
+  formatValue,
+  label,
+  height = 340,
+}: {
+  points: FanPoint[];
+  startValue: number;
+  formatValue: (value: number) => string;
+  label: string;
+  height?: number;
+}) {
+  const lines: Array<{ key: keyof FanPoint; name: string; color: string; dash?: string; width: number }> = [
+    { key: "p95", name: "95th percentile", color: COLORS.band, dash: "5 4", width: 1.5 },
+    { key: "p75", name: "75th", color: COLORS.a, dash: "2 3", width: 1.5 },
+    { key: "p50", name: "Median", color: COLORS.price, width: 2.25 },
+    { key: "p25", name: "25th", color: COLORS.b, dash: "2 3", width: 1.5 },
+    { key: "p5", name: "5th percentile", color: COLORS.band, dash: "5 4", width: 1.5 },
+  ];
+  return (
+    <div role="img" aria-label={label} style={{ width: "100%", height }}>
+      <ResponsiveContainer>
+        <LineChart data={points} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+          <CartesianGrid stroke={COLORS.grid} strokeDasharray="3 3" />
+          <XAxis dataKey="day" type="number" domain={[0, "dataMax"]} tickFormatter={(d: number) => `${d}d`} {...axisProps} />
+          <YAxis width={72} domain={["auto", "auto"]} tickFormatter={(v: number) => formatValue(v)} {...axisProps} />
+          <Tooltip
+            labelFormatter={(d) => `Day ${String(d)}`}
+            formatter={(value, name) => [formatValue(typeof value === "number" ? value : 0), String(name)]}
+            contentStyle={{ background: "var(--surface)", border: "1px solid var(--border)" }}
+          />
+          <Legend />
+          <ReferenceLine y={startValue} stroke={COLORS.text} strokeDasharray="4 4" />
+          {lines.map((l) => (
+            <Line
+              key={l.key}
+              type="monotone"
+              dataKey={l.key}
+              name={l.name}
+              stroke={l.color}
+              strokeWidth={l.width}
+              strokeDasharray={l.dash}
+              dot={false}
+              isAnimationActive={false}
+            />
+          ))}
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+export function HorizontalImpactChart({
+  rows,
+  label,
+  height = 300,
+}: {
+  rows: Array<{ name: string; value: number }>;
+  label: string;
+  height?: number;
+}) {
+  return (
+    <div role="img" aria-label={label} style={{ width: "100%", height }}>
+      <ResponsiveContainer>
+        <BarChart data={rows} layout="vertical" margin={{ top: 8, right: 24, bottom: 0, left: 8 }}>
+          <CartesianGrid stroke={COLORS.grid} strokeDasharray="3 3" horizontal={false} />
+          <XAxis type="number" tickFormatter={(v: number) => formatPercent(v, 0)} {...axisProps} />
+          <YAxis type="category" dataKey="name" width={170} {...axisProps} />
+          <ReferenceLine x={0} stroke={COLORS.text} />
+          <Tooltip
+            formatter={(value) => [formatPercent(typeof value === "number" ? value : null), "Portfolio change"]}
+            contentStyle={{ background: "var(--surface)", border: "1px solid var(--border)" }}
+          />
+          <Bar dataKey="value" isAnimationActive={false}>
+            {rows.map((r) => (
+              <Cell key={r.name} fill={r.value < 0 ? "var(--neg)" : "var(--pos)"} />
+            ))}
+          </Bar>
         </BarChart>
       </ResponsiveContainer>
     </div>

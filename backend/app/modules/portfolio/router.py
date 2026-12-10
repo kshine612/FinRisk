@@ -16,11 +16,15 @@ from app.modules.portfolio.schemas import (
     PortfolioOut,
     PortfolioRiskOut,
     PortfolioSummary,
+    SimulationOut,
+    StressOut,
+    StressRequest,
     TransactionCreate,
     TransactionOut,
 )
 from app.modules.portfolio.service import PortfolioService
 from app.quant.portfolio import Objective
+from app.quant.simulation import Method
 
 router = APIRouter(prefix="/portfolios", tags=["portfolios"])
 
@@ -108,4 +112,27 @@ def get_optimization(
         window=window,
         max_weight=max_weight,
         risk_free_rate=risk_free_rate,
+    )
+
+
+@router.post("/{portfolio_id}/stress", response_model=StressOut)
+def run_stress_test(
+    portfolio_id: uuid.UUID, service: Service, request: StressRequest | None = None
+) -> StressOut:
+    """Standard and custom what-if scenarios, plus the worst historical windows. Read-only."""
+    return service.stress(portfolio_id, request or StressRequest())
+
+
+@router.get("/{portfolio_id}/simulation", response_model=SimulationOut)
+def run_simulation(
+    portfolio_id: uuid.UUID,
+    service: Service,
+    horizon: Annotated[int, Query(ge=5, le=756, description="Trading days ahead")] = 252,
+    paths: Annotated[int, Query(ge=100, le=5000)] = 2000,
+    method: Method = "bootstrap",
+    seed: Annotated[int, Query(ge=0, le=2**31 - 1)] = 42,
+    window: Window = 504,
+) -> SimulationOut:
+    return service.simulate(
+        portfolio_id, horizon=horizon, paths=paths, method=method, seed=seed, window=window
     )

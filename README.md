@@ -28,10 +28,12 @@ Phase 1 (backend foundation) and Phase 2 (analytics and portfolios on demo data)
 - Portfolio risk: `GET /portfolios/{id}/risk` (current weights held constant; risk contributions
   and correlations)
 - Optimization: `GET /portfolios/{id}/optimization?objective=min_variance|max_sharpe|risk_parity&max_weight=`
+- Stress test: `POST /portfolios/{id}/stress` (standard and custom equity/gold/FX shocks, worst 1/5/21-day historical windows)
+- Monte Carlo: `GET /portfolios/{id}/simulation?horizon=&paths=&method=bootstrap|normal&seed=` (percentile fan, loss probability, drawdown)
   (long-only, in-sample; compares current and target allocation)
 - Modules reach each other only through ports (`app/core/ports.py`), wired in `app/api/wiring.py`
 - CI (ruff, mypy, import-linter, pytest)
-- 229 backend tests (unit and integration), run on SQLite and on PostgreSQL, plus 27 frontend tests
+- 279 backend tests (unit and integration), run on SQLite and on PostgreSQL, plus 29 frontend tests
 
 Portfolios are private to their owner. Base-currency cost basis and P&L use the exchange rate on each
 trade date (so they include currency moves); asset-currency figures are shown alongside.

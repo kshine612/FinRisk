@@ -26,6 +26,7 @@ class PriceHistory:
     currency: str
     frame: pd.DataFrame
     synthetic: bool
+    asset_class: str = "EQUITY"  # "EQUITY" or "GOLD"
 
 
 class PriceHistorySource(Protocol):

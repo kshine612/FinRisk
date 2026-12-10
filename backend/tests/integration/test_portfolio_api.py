@@ -11,44 +11,14 @@ from app.modules.portfolio.models import Transaction
 from app.quant import portfolio as pf
 from app.quant import risk
 from app.quant.returns import convert_prices, log_returns
-from tests.helpers import API, TEST_PASSWORD, find_asset_id
-
-SEED_DAY = "2024-01-02"
-
-
-def create_portfolio(
-    client: TestClient, headers: dict[str, str], name: str = "Core", base: str = "INR"
-) -> str:
-    response = client.post(
-        f"{API}/portfolios", json={"name": name, "base_currency": base}, headers=headers
-    )
-    assert response.status_code == 201, response.text
-    return str(response.json()["id"])
-
-
-def trade(
-    client: TestClient,
-    headers: dict[str, str],
-    portfolio_id: str,
-    symbol: str,
-    side: str = "BUY",
-    quantity: str = "10",
-    price: str = "100",
-    day: str = SEED_DAY,
-    fees: str = "0",
-) -> Any:
-    return client.post(
-        f"{API}/portfolios/{portfolio_id}/transactions",
-        json={
-            "asset_id": find_asset_id(client, headers, symbol),
-            "side": side,
-            "trade_date": day,
-            "quantity": quantity,
-            "price": price,
-            "fees": fees,
-        },
-        headers=headers,
-    )
+from tests.helpers import (
+    API,
+    SEED_DAY,
+    TEST_PASSWORD,
+    create_portfolio,
+    find_asset_id,
+    trade,
+)
 
 
 def closes(db: Session, symbol: str, column: Any = PriceBar.adjusted_close) -> pd.Series:
@@ -64,22 +34,6 @@ def closes(db: Session, symbol: str, column: Any = PriceBar.adjusted_close) -> p
 def usdinr(db: Session) -> pd.Series:
     rows = db.execute(select(FxRate.rate_date, FxRate.rate).order_by(FxRate.rate_date)).all()
     return pd.Series([float(r) for _, r in rows], index=pd.to_datetime([d for d, _ in rows]))
-
-
-@pytest.fixture
-def holdings(client: TestClient, auth_headers: dict[str, str], long_history: Session) -> str:
-    """A portfolio in INR holding one Indian equity, one US equity and spot gold."""
-    pid = create_portfolio(client, auth_headers)
-    for symbol, quantity, price in [
-        ("RELIANCE", "50", "2500"),
-        ("AAPL", "10", "180"),
-        ("XAUUSD", "2", "2000"),
-    ]:
-        assert (
-            trade(client, auth_headers, pid, symbol, quantity=quantity, price=price).status_code
-            == 201
-        )
-    return pid
 
 
 # ----- portfolios ----------------------------------------------------------------------------

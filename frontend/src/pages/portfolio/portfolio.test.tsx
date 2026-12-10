@@ -1,10 +1,12 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { USER, apiError, mockApi, renderApp } from "../../test/utils";
 import { OptimizePanel } from "./OptimizePanel";
 import { PositionsPanel } from "./PositionsPanel";
+import { SimulationPanel } from "./SimulationPanel";
+import { StressPanel } from "./StressPanel";
 import { TransactionsPanel } from "./TransactionsPanel";
 
 const ASSETS = [
@@ -134,5 +136,71 @@ describe("OptimizePanel", () => {
     );
     renderApp(<OptimizePanel portfolioId="p1" />);
     expect(await screen.findByRole("alert")).toHaveTextContent("at least two open positions");
+  });
+});
+
+const scenario = (name: string, custom: boolean, change_pct: number) => ({
+  name, description: "d", custom, equity: -0.2, gold: 0, fx: 0, change_base: change_pct * 100000,
+  change_pct, value_after_base: 100000 * (1 + change_pct), positions: [],
+});
+
+describe("StressPanel", () => {
+  it("lists scenarios and posts a custom scenario as fractions", async () => {
+    const bodies: unknown[] = [];
+    mockApi(me, (url, init) => {
+      if (!url.pathname.endsWith("/stress")) return undefined;
+      const body = init.body ? JSON.parse(String(init.body)) : {};
+      bodies.push(body);
+      const mine = (body.scenarios ?? []).map((s: { name: string }) => scenario(s.name, true, -0.05));
+      return {
+        body: {
+          portfolio_id: "p1", currency: "INR", total_value_base: 100000, window: 504, observations: 504,
+          synthetic_data: true, notes: [],
+          scenarios: [scenario("Equity sell-off", false, -0.2), ...mine],
+          historical: [{ horizon_days: 1, worst_return: -0.04, change_base: -4000, start_date: "2024-03-01", end_date: "2024-03-01" }],
+        },
+      };
+    });
+    renderApp(<StressPanel portfolioId="p1" />);
+    expect(await screen.findAllByText("Equity sell-off")).not.toHaveLength(0);
+    expect(screen.getByText("Worst single day")).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("Name"), "My shock");
+    await userEvent.clear(screen.getByLabelText("Equities (%)"));
+    await userEvent.type(screen.getByLabelText("Equities (%)"), "-12");
+    await userEvent.click(screen.getByRole("button", { name: "Add scenario" }));
+
+    expect(await screen.findByText("Yours")).toBeInTheDocument();
+    const last = bodies[bodies.length - 1] as { scenarios: Array<Record<string, unknown>> };
+    expect(last.scenarios[0]).toMatchObject({ name: "My shock", equity: -0.12, gold: 0, fx: 0 });
+  });
+});
+
+describe("SimulationPanel", () => {
+  it("requests the chosen horizon and re-runs with a new seed", async () => {
+    const urls: URL[] = [];
+    mockApi(me, (url) => {
+      if (!url.pathname.endsWith("/simulation")) return undefined;
+      urls.push(url);
+      const bands = [0, 1, 2].map((day) => ({ day, p5: 90, p25: 95, p50: 100, p75: 105, p95: 110 }));
+      return {
+        body: {
+          portfolio_id: "p1", currency: "INR", start_value_base: 100, horizon: Number(url.searchParams.get("horizon")),
+          paths: 2000, method: "bootstrap", seed: Number(url.searchParams.get("seed")), window: 504, observations: 504,
+          synthetic_data: true, expected_return: 0.05, probability_of_loss: 0.3, expected_shortfall_5pct: -0.2,
+          terminal_value_base: { p5: 80, p50: 105, p95: 140 }, max_drawdown_median: -0.1, max_drawdown_p95: -0.3,
+          bands, notes: [],
+        },
+      };
+    });
+    renderApp(<SimulationPanel portfolioId="p1" />);
+    expect(await screen.findByText("Chance of ending lower")).toBeInTheDocument();
+    expect(urls[0]?.searchParams.get("seed")).toBe("42");
+
+    await userEvent.selectOptions(screen.getByLabelText("Look ahead"), "504");
+    await vi.waitFor(() => expect(urls.some((u) => u.searchParams.get("horizon") === "504")).toBe(true));
+
+    await userEvent.click(screen.getByRole("button", { name: "Run again with a new seed" }));
+    await vi.waitFor(() => expect(urls.some((u) => u.searchParams.get("seed") !== "42")).toBe(true));
   });
 });
