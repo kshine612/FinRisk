@@ -30,12 +30,13 @@ Phase 1 (backend foundation) and Phase 2 (analytics and portfolios on demo data)
 - Outlook score: `GET /analysis/{asset_id}/outlook` (0–100 factor scorecard: momentum, trend, volatility, drawdown, RSI; descriptive, not a forecast)
 - Optimization: `GET /portfolios/{id}/optimization?objective=min_variance|max_sharpe|risk_parity&max_weight=`
 - Backtest: `GET /portfolios/{id}/backtest?strategies=&lookback=&rebalance_every=&cost_bps=&max_weight=` (walk-forward equal weight, min variance, risk parity, max Sharpe vs current weights, with trading costs)
+- Jobs: `GET /jobs`, `GET /jobs/{id}` (history of background runs such as the daily ingestion: status, attempt, result, error)
 - Stress test: `POST /portfolios/{id}/stress` (standard and custom equity/gold/FX shocks, worst 1/5/21-day historical windows)
 - Monte Carlo: `GET /portfolios/{id}/simulation?horizon=&paths=&method=bootstrap|normal&seed=` (percentile fan, loss probability, drawdown)
   (long-only, in-sample; compares current and target allocation)
 - Modules reach each other only through ports (`app/core/ports.py`), wired in `app/api/wiring.py`
 - CI (ruff, mypy, import-linter, pytest)
-- 298 backend tests (unit and integration), run on SQLite and on PostgreSQL, plus 32 frontend tests
+- 306 backend tests (unit and integration), run on SQLite and on PostgreSQL, plus 32 frontend tests
 
 Portfolios are private to their owner. Base-currency cost basis and P&L use the exchange rate on each
 trade date (so they include currency moves); asset-currency figures are shown alongside.
@@ -132,3 +133,5 @@ Layering rules are enforced by `import-linter` (see `backend/pyproject.toml`).
 
 - The demo provider generates synthetic prices. Its data source is flagged `is_synthetic`.
 - Never commit `.env`. Real market data vendors need their licence terms checked first.
+
+Set `RATE_LIMIT_BACKEND=redis` to share the login failure limit across API workers (the compose `app` profile does this). If Redis is down the limiter falls back to a per-process count.

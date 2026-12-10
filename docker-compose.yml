@@ -46,6 +46,7 @@ services:
       DEBUG: "false"
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-finrisk}:${POSTGRES_PASSWORD:-finrisk_dev}@postgres:5432/${POSTGRES_DB:-finrisk}
       REDIS_URL: redis://redis:6379/0
+      RATE_LIMIT_BACKEND: redis
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-}  # the app refuses to start without a real secret
       MARKET_DATA_PROVIDER: ${MARKET_DATA_PROVIDER:-demo}
       INGEST_HOUR_UTC: ${INGEST_HOUR_UTC:-22}

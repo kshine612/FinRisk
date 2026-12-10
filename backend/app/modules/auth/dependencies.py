@@ -1,13 +1,14 @@
 import uuid
 from typing import Annotated
 
+import redis
 from fastapi import Depends
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.core.exceptions import AuthenticationError
-from app.core.rate_limit import FailureRateLimiter
+from app.core.rate_limit import FailureRateLimiter, RedisFailureRateLimiter
 from app.core.security import decode_access_token
 from app.database.session import get_db
 from app.modules.auth import service
@@ -18,15 +19,22 @@ oauth2_scheme = OAuth2PasswordBearer(
     tokenUrl=f"{get_settings().API_V1_PREFIX}/auth/login", auto_error=False
 )
 
-_login_limiter: FailureRateLimiter | None = None
+LoginLimiter = FailureRateLimiter | RedisFailureRateLimiter
+_login_limiter: LoginLimiter | None = None
 
 
-def get_login_limiter(settings: Annotated[Settings, Depends(get_settings)]) -> FailureRateLimiter:
+def get_login_limiter(settings: Annotated[Settings, Depends(get_settings)]) -> LoginLimiter:
     global _login_limiter
     if _login_limiter is None:
-        _login_limiter = FailureRateLimiter(
-            settings.LOGIN_RATE_LIMIT_ATTEMPTS, settings.LOGIN_RATE_LIMIT_WINDOW_SECONDS
-        )
+        attempts = settings.LOGIN_RATE_LIMIT_ATTEMPTS
+        window = settings.LOGIN_RATE_LIMIT_WINDOW_SECONDS
+        if settings.RATE_LIMIT_BACKEND == "redis":
+            client = redis.Redis.from_url(
+                settings.REDIS_URL, socket_connect_timeout=1, socket_timeout=1
+            )
+            _login_limiter = RedisFailureRateLimiter(client, attempts, window)
+        else:
+            _login_limiter = FailureRateLimiter(attempts, window)
     return _login_limiter
 
 

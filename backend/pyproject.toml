@@ -5,6 +5,7 @@ requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.1",
     "celery[redis]>=5.7.0",
+    "redis>=5.0",
     "email-validator>=2.4.0",
     "fastapi>=0.165.2",
     "httpx>=0.29.0",
@@ -24,6 +25,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "fakeredis>=2.41.0",
     "import-linter>=2.17",
     "mypy>=2.4.1",
     "pandas-stubs>=3.1.2.261202",
@@ -80,6 +82,7 @@ type = "independence"
 modules = [
     "app.modules.auth",
     "app.modules.market_data",
+    "app.modules.jobs",
     "app.modules.market_analysis",
     "app.modules.risk_analysis",
     "app.modules.portfolio",

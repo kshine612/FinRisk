@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -22,6 +23,8 @@ class Settings(BaseSettings):
 
     LOGIN_RATE_LIMIT_ATTEMPTS: int = 10
     LOGIN_RATE_LIMIT_WINDOW_SECONDS: int = 60
+    # "memory" counts failures per process; "redis" shares them across API workers.
+    RATE_LIMIT_BACKEND: Literal["memory", "redis"] = "memory"
 
     MARKET_DATA_PROVIDER: str = "demo"
 

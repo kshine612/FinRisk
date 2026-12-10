@@ -15,6 +15,7 @@ from celery.schedules import crontab
 from app.core.config import get_settings
 from app.database.session import get_session_factory
 from app.jobs.ingest import run_daily_ingestion
+from app.modules.jobs.service import tracked
 
 logger = logging.getLogger(__name__)
 
@@ -47,18 +48,25 @@ celery_app.conf.update(
 def ingest_daily(self, lookback_days: int | None = None) -> dict[str, object]:  # type: ignore[no-untyped-def]
     """Refresh recent prices and exchange rates. Retries when anything failed."""
     current = get_settings()
-    summary = run_daily_ingestion(
-        get_session_factory(),
-        current.MARKET_DATA_PROVIDER,
-        today=datetime.now(UTC).date(),
-        lookback_days=lookback_days or current.INGEST_LOOKBACK_DAYS,
-    )
-    result = summary.as_dict()
-    if summary.ok:
+    factory = get_session_factory()
+    failures: dict[str, str] = {}
+
+    def work() -> tuple[bool, dict[str, object]]:
+        summary = run_daily_ingestion(
+            factory,
+            current.MARKET_DATA_PROVIDER,
+            today=datetime.now(UTC).date(),
+            lookback_days=lookback_days or current.INGEST_LOOKBACK_DAYS,
+        )
+        failures.update(summary.failures)
+        return summary.ok, summary.as_dict()
+
+    result = tracked(factory, "daily_ingestion", self.request.retries + 1, work)
+    if not failures:
         logger.info("Daily ingestion finished: %s", result)
         return result
     if self.request.retries < self.max_retries:
-        logger.warning("Daily ingestion had failures, retrying: %s", summary.failures)
+        logger.warning("Daily ingestion had failures, retrying: %s", failures)
         raise self.retry(countdown=self.default_retry_delay)
     logger.error("Daily ingestion finished with failures: %s", result)
     return result

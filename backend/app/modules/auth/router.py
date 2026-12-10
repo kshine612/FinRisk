@@ -6,11 +6,10 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.core.exceptions import AuthenticationError
-from app.core.rate_limit import FailureRateLimiter
 from app.core.security import create_access_token
 from app.database.session import get_db
 from app.modules.auth import service
-from app.modules.auth.dependencies import CurrentUser, get_login_limiter
+from app.modules.auth.dependencies import CurrentUser, LoginLimiter, get_login_limiter
 from app.modules.auth.schemas import RegisterRequest, TokenOut, UserOut
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -28,7 +27,7 @@ def login(
     form: Annotated[OAuth2PasswordRequestForm, Depends()],
     db: Annotated[Session, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_settings)],
-    limiter: Annotated[FailureRateLimiter, Depends(get_login_limiter)],
+    limiter: Annotated[LoginLimiter, Depends(get_login_limiter)],
 ) -> TokenOut:
     # The OAuth2 password form calls the email field "username" so Swagger's Authorize works.
     client_host = request.client.host if request.client else "unknown"
