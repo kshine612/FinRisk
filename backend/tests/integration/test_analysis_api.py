@@ -232,3 +232,32 @@ def test_outlook_needs_enough_history(
     response = client.get(f"{API}/analysis/{aid}/outlook", headers=auth_headers)
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "insufficient_data"
+
+
+def test_patterns_listing(
+    client: TestClient, auth_headers: dict[str, str], long_history: Session
+) -> None:
+    aid = find_asset_id(client, auth_headers, "AAPL")
+    response = client.get(
+        f"{API}/analysis/{aid}/patterns", params={"days": 250}, headers=auth_headers
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["symbol"] == "AAPL" and body["synthetic_data"] is True and body["days"] == 250
+    dates = [p["date"] for p in body["patterns"]]
+    assert dates == sorted(dates, reverse=True)
+    assert body["patterns"], "a year of synthetic bars should show at least one pattern"
+    assert sum(body["counts"].values()) == len(body["patterns"])
+    first = body["patterns"][0]
+    assert first["direction"] in {"bullish", "bearish", "neutral"}
+    assert first["kind"] in {"candlestick", "trend", "momentum"} and first["description"]
+    short = client.get(f"{API}/analysis/{aid}/patterns", params={"days": 5}, headers=auth_headers)
+    assert all(p["date"] >= dates[-1] for p in short.json()["patterns"])
+
+
+def test_patterns_validation_and_short_history(
+    client: TestClient, auth_headers: dict[str, str], long_history: Session
+) -> None:
+    aid = find_asset_id(client, auth_headers, "AAPL")
+    bad = client.get(f"{API}/analysis/{aid}/patterns", params={"days": 2}, headers=auth_headers)
+    assert bad.status_code == 422

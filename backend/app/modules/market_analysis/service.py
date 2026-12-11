@@ -12,10 +12,14 @@ from app.modules.market_analysis.schemas import (
     IndicatorsOut,
     OutlookFactorOut,
     OutlookOut,
+    PatternHitOut,
+    PatternsOut,
     ReturnRow,
     ReturnsOut,
 )
 from app.quant import indicators as ind
+from app.quant.patterns import MIN_BARS as MIN_PATTERN_BARS
+from app.quant.patterns import PATTERNS, detect_patterns
 from app.quant.returns import Period, log_returns, period_prices, simple_returns
 from app.quant.risk import InsufficientDataError
 from app.quant.scorecard import MIN_HISTORY, score_prices
@@ -168,5 +172,53 @@ class MarketAnalysisService:
                 "A description of recent price behaviour, not a forecast or investment advice.",
                 "Factors are weighted: momentum 30%, trend 25%, volatility 15%, "
                 "drawdown 15%, RSI 15%.",
+            ],
+        )
+
+    def patterns(self, asset_id: UUID, days: int) -> PatternsOut:
+        history = self._load(asset_id, None, None)
+        frame = history.frame
+        if len(frame) < MIN_PATTERN_BARS:
+            raise UnprocessableError(
+                f"Not enough history: {len(frame)} bars, {MIN_PATTERN_BARS} needed",
+                code="insufficient_data",
+                details={"available": len(frame), "required": MIN_PATTERN_BARS},
+            )
+        factor = frame["adjusted_close"] / frame["close"]
+        bars = pd.DataFrame(
+            {
+                "open": frame["open"] * factor,
+                "high": frame["high"] * factor,
+                "low": frame["low"] * factor,
+                "close": frame["adjusted_close"],
+            }
+        )
+        hits = detect_patterns(bars, last_n=days)
+        counts: dict[str, int] = {}
+        for hit in hits:
+            counts[hit.pattern] = counts.get(hit.pattern, 0) + 1
+        return PatternsOut(
+            asset_id=history.asset_id,
+            symbol=history.symbol,
+            as_of=frame.index[-1].date(),
+            days=days,
+            counts=counts,
+            patterns=[
+                PatternHitOut(
+                    date=h.date.date(),
+                    pattern=h.pattern,
+                    label=PATTERNS[h.pattern].label,
+                    kind=PATTERNS[h.pattern].kind,
+                    direction=PATTERNS[h.pattern].direction,
+                    description=PATTERNS[h.pattern].description,
+                    close=h.close,
+                )
+                for h in hits
+            ],
+            synthetic_data=history.synthetic,
+            notes=[
+                "Rule-based descriptions of past price action, not forecasts or advice.",
+                "Prices are adjusted for splits and dividends; each rule uses only that day "
+                "and earlier days.",
             ],
         )

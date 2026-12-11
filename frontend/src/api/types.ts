@@ -335,3 +335,24 @@ export interface PerformanceResult {
   curve: PerformancePoint[];
   notes: string[];
 }
+
+export interface PatternHit {
+  date: string;
+  pattern: string;
+  label: string;
+  kind: string;
+  direction: "bullish" | "bearish" | "neutral";
+  description: string;
+  close: number;
+}
+
+export interface PatternsResult {
+  asset_id: string;
+  symbol: string;
+  as_of: string;
+  days: number;
+  counts: Record<string, number>;
+  patterns: PatternHit[];
+  synthetic_data: boolean;
+  notes: string[];
+}

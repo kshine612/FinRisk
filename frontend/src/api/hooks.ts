@@ -19,6 +19,7 @@ import type {
   Transaction,
   BacktestResult,
   Outlook,
+  PatternsResult,
   PerformanceResult,
 } from "./types";
 
@@ -179,5 +180,12 @@ export const usePerformance = (id: string) =>
   useQuery({
     queryKey: ["portfolio", id, "performance"] as const,
     queryFn: () => request<PerformanceResult>(`/portfolios/${id}/performance`),
+    retry: false,
+  });
+
+export const usePatterns = (assetId: string, days: number) =>
+  useQuery({
+    queryKey: ["patterns", assetId, days] as const,
+    queryFn: () => request<PatternsResult>(`/analysis/${assetId}/patterns`, { query: { days } }),
     retry: false,
   });

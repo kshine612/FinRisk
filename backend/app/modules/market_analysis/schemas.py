@@ -53,3 +53,24 @@ class OutlookOut(BaseModel):
     factors: list[OutlookFactorOut]
     synthetic_data: bool
     notes: list[str]
+
+
+class PatternHitOut(BaseModel):
+    date: date
+    pattern: str
+    label: str
+    kind: str
+    direction: str
+    description: str
+    close: float
+
+
+class PatternsOut(BaseModel):
+    asset_id: uuid.UUID
+    symbol: str
+    as_of: date
+    days: int
+    counts: dict[str, int]
+    patterns: list[PatternHitOut]
+    synthetic_data: bool
+    notes: list[str]

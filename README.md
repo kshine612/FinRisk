@@ -27,6 +27,7 @@ Phase 1 (backend foundation) and Phase 2 (analytics and portfolios on demo data)
   `insufficient_position`), including backdated sales that would overdraw the ledger.
 - Portfolio risk: `GET /portfolios/{id}/risk` (current weights held constant; risk contributions
   and correlations)
+- Patterns: `GET /analysis/{asset_id}/patterns?days=` (candlesticks, golden/death cross, 60-day breakouts, RSI extremes; descriptive, newest first)
 - Outlook score: `GET /analysis/{asset_id}/outlook` (0–100 factor scorecard: momentum, trend, volatility, drawdown, RSI; descriptive, not a forecast)
 - Optimization: `GET /portfolios/{id}/optimization?objective=min_variance|max_sharpe|risk_parity&max_weight=`
 - Backtest: `GET /portfolios/{id}/backtest?strategies=&lookback=&rebalance_every=&cost_bps=&max_weight=` (walk-forward equal weight, min variance, risk parity, max Sharpe vs current weights, with trading costs)
@@ -37,7 +38,7 @@ Phase 1 (backend foundation) and Phase 2 (analytics and portfolios on demo data)
   (long-only, in-sample; compares current and target allocation)
 - Modules reach each other only through ports (`app/core/ports.py`), wired in `app/api/wiring.py`
 - CI (ruff, mypy, import-linter, pytest)
-- 315 backend tests (unit and integration), run on SQLite and on PostgreSQL, plus 33 frontend tests
+- 327 backend tests (unit and integration), run on SQLite and on PostgreSQL, plus 34 frontend tests
 
 Portfolios are private to their owner. Base-currency cost basis and P&L use the exchange rate on each
 trade date (so they include currency moves); asset-currency figures are shown alongside.

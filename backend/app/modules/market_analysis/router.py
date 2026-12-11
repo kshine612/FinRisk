@@ -5,7 +5,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 
 from app.core.ports import PriceHistorySource, get_price_history_source
-from app.modules.market_analysis.schemas import IndicatorsOut, OutlookOut, ReturnsOut
+from app.modules.market_analysis.schemas import (
+    IndicatorsOut,
+    OutlookOut,
+    PatternsOut,
+    ReturnsOut,
+)
 from app.modules.market_analysis.service import (
     SUPPORTED_HELP,
     MarketAnalysisService,
@@ -48,3 +53,12 @@ def get_returns(
 @router.get("/{asset_id}/outlook", response_model=OutlookOut)
 def get_outlook(asset_id: uuid.UUID, history: HistorySource) -> OutlookOut:
     return MarketAnalysisService(history).outlook(asset_id)
+
+
+@router.get("/{asset_id}/patterns", response_model=PatternsOut)
+def get_patterns(
+    asset_id: uuid.UUID,
+    history: HistorySource,
+    days: Annotated[int, Query(ge=5, le=750, description="Look back this many trading days")] = 90,
+) -> PatternsOut:
+    return MarketAnalysisService(history).patterns(asset_id, days)
