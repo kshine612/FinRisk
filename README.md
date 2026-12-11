@@ -58,6 +58,19 @@ TEST_DATABASE_URL=postgresql+psycopg://finrisk:finrisk_dev@localhost:5432/finris
 uv run ruff check . && uv run ruff format --check . && uv run mypy app && uv run lint-imports
 ```
 
+## Try the demo locally
+
+No Docker and no database to install. You need [uv](https://docs.astral.sh/uv/), Node.js 20+ and Python 3.10+:
+
+```bash
+python scripts/demo.py
+```
+
+The first run takes a few minutes. It loads synthetic prices into a SQLite file, creates the account
+`demo@example.com` / `demo-password-123` with a sample portfolio, then serves the web app at
+http://localhost:5173 (API docs at http://127.0.0.1:8000/docs). Ctrl+C stops it; delete
+`backend/demo.sqlite3` to start fresh.
+
 ## Quick start
 
 ```bash
