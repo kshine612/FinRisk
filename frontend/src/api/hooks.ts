@@ -18,6 +18,7 @@ import type {
   RiskMetrics,
   Transaction,
   BacktestResult,
+  Forecast,
   Outlook,
   PatternsResult,
   PerformanceResult,
@@ -187,5 +188,12 @@ export const usePatterns = (assetId: string, days: number) =>
   useQuery({
     queryKey: ["patterns", assetId, days] as const,
     queryFn: () => request<PatternsResult>(`/analysis/${assetId}/patterns`, { query: { days } }),
+    retry: false,
+  });
+
+export const useForecast = (assetId: string, horizon: number, drift: string) =>
+  useQuery({
+    queryKey: ["forecast", assetId, horizon, drift] as const,
+    queryFn: () => request<Forecast>(`/analysis/${assetId}/forecast`, { query: { horizon, drift } }),
     retry: false,
   });

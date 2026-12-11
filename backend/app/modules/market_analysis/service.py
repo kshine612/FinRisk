@@ -8,6 +8,9 @@ import pandas as pd
 from app.core.exceptions import AppError, NotFoundError, UnprocessableError
 from app.core.ports import PriceHistory, PriceHistorySource
 from app.modules.market_analysis.schemas import (
+    CalibrationOut,
+    ConePointOut,
+    ForecastOut,
     IndicatorRow,
     IndicatorsOut,
     OutlookFactorOut,
@@ -17,6 +20,7 @@ from app.modules.market_analysis.schemas import (
     ReturnRow,
     ReturnsOut,
 )
+from app.quant import forecast as fc
 from app.quant import indicators as ind
 from app.quant.patterns import MIN_BARS as MIN_PATTERN_BARS
 from app.quant.patterns import PATTERNS, detect_patterns
@@ -221,4 +225,73 @@ class MarketAnalysisService:
                 "Prices are adjusted for splits and dividends; each rule uses only that day "
                 "and earlier days.",
             ],
+        )
+
+    def forecast(
+        self, asset_id: UUID, *, horizon: int, drift: fc.Drift, lookback: int
+    ) -> ForecastOut:
+        history = self._load(asset_id, None, None)
+        prices = history.frame["adjusted_close"]
+        needed = lookback + 1
+        if len(prices) < needed:
+            raise UnprocessableError(
+                f"Not enough history: {len(prices)} prices, {needed} needed for a "
+                f"{lookback}-day look-back",
+                code="insufficient_data",
+                details={"available": len(prices), "required": needed},
+            )
+        cone = fc.build_cone(prices, horizon, lookback=lookback, drift=drift)
+        calibration = fc.backtest_cone(prices, horizon, lookback=lookback, drift=drift)
+        recent = log_returns(prices).tail(lookback)
+        annual = 252**0.5
+        notes = [
+            "A range of plausible prices, not a prediction: returns are assumed normal with "
+            "volatility from an exponentially weighted average (lambda 0.94) and "
+            + ("zero" if drift == "zero" else "the historical average")
+            + " drift.",
+            "Real markets have fatter tails than this model assumes, so extreme moves are "
+            "more likely than the outer band suggests.",
+        ]
+        if calibration is None:
+            notes.append("Too little history to check the cone against past outcomes.")
+        else:
+            notes.append(
+                f"Checked against {calibration.forecasts} past forecasts: the 5-95 band held "
+                f"{calibration.coverage_90:.0%} of outcomes (ideal 90%) and the 25-75 band "
+                f"{calibration.coverage_50:.0%} (ideal 50%). Forecast dates overlap."
+            )
+        return ForecastOut(
+            asset_id=history.asset_id,
+            symbol=history.symbol,
+            currency=history.currency,
+            as_of=prices.index[-1].date(),
+            last_price=cone.last_price,
+            horizon=horizon,
+            drift=drift,
+            daily_volatility=cone.daily_volatility,
+            annualized_volatility=cone.daily_volatility * annual,
+            historical_annualized_volatility=float(recent.std(ddof=1) * annual),
+            cone=[
+                ConePointOut(
+                    day=p.day,
+                    p5=p.bands[5],
+                    p25=p.bands[25],
+                    p50=p.bands[50],
+                    p75=p.bands[75],
+                    p95=p.bands[95],
+                )
+                for p in cone.points
+            ],
+            calibration=(
+                None
+                if calibration is None
+                else CalibrationOut(
+                    forecasts=calibration.forecasts,
+                    coverage_90=calibration.coverage_90,
+                    coverage_50=calibration.coverage_50,
+                    median_abs_error=calibration.median_abs_error,
+                )
+            ),
+            synthetic_data=history.synthetic,
+            notes=notes,
         )

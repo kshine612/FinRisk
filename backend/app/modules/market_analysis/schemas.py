@@ -74,3 +74,36 @@ class PatternsOut(BaseModel):
     patterns: list[PatternHitOut]
     synthetic_data: bool
     notes: list[str]
+
+
+class ConePointOut(BaseModel):
+    day: int
+    p5: float
+    p25: float
+    p50: float
+    p75: float
+    p95: float
+
+
+class CalibrationOut(BaseModel):
+    forecasts: int
+    coverage_90: float
+    coverage_50: float
+    median_abs_error: float
+
+
+class ForecastOut(BaseModel):
+    asset_id: uuid.UUID
+    symbol: str
+    currency: str
+    as_of: date
+    last_price: float
+    horizon: int
+    drift: str
+    daily_volatility: float
+    annualized_volatility: float
+    historical_annualized_volatility: float
+    cone: list[ConePointOut]
+    calibration: CalibrationOut | None
+    synthetic_data: bool
+    notes: list[str]

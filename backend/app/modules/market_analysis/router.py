@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Query
 
 from app.core.ports import PriceHistorySource, get_price_history_source
 from app.modules.market_analysis.schemas import (
+    ForecastOut,
     IndicatorsOut,
     OutlookOut,
     PatternsOut,
@@ -16,6 +17,7 @@ from app.modules.market_analysis.service import (
     MarketAnalysisService,
     parse_indicators,
 )
+from app.quant.forecast import Drift
 from app.quant.returns import Period
 
 router = APIRouter(prefix="/analysis", tags=["market analysis"])
@@ -62,3 +64,16 @@ def get_patterns(
     days: Annotated[int, Query(ge=5, le=750, description="Look back this many trading days")] = 90,
 ) -> PatternsOut:
     return MarketAnalysisService(history).patterns(asset_id, days)
+
+
+@router.get("/{asset_id}/forecast", response_model=ForecastOut)
+def get_forecast(
+    asset_id: uuid.UUID,
+    history: HistorySource,
+    horizon: Annotated[int, Query(ge=1, le=252, description="Trading days ahead")] = 21,
+    drift: Annotated[Drift, Query(description="zero, or the historical mean return")] = "zero",
+    lookback: Annotated[int, Query(ge=60, le=756, description="Days used to estimate")] = 252,
+) -> ForecastOut:
+    return MarketAnalysisService(history).forecast(
+        asset_id, horizon=horizon, drift=drift, lookback=lookback
+    )

@@ -356,3 +356,27 @@ export interface PatternsResult {
   synthetic_data: boolean;
   notes: string[];
 }
+
+export interface Calibration {
+  forecasts: number;
+  coverage_90: number;
+  coverage_50: number;
+  median_abs_error: number;
+}
+
+export interface Forecast {
+  asset_id: string;
+  symbol: string;
+  currency: string;
+  as_of: string;
+  last_price: number;
+  horizon: number;
+  drift: string;
+  daily_volatility: number;
+  annualized_volatility: number;
+  historical_annualized_volatility: number;
+  cone: BandPoint[];
+  calibration: Calibration | null;
+  synthetic_data: boolean;
+  notes: string[];
+}

@@ -261,3 +261,35 @@ def test_patterns_validation_and_short_history(
     aid = find_asset_id(client, auth_headers, "AAPL")
     bad = client.get(f"{API}/analysis/{aid}/patterns", params={"days": 2}, headers=auth_headers)
     assert bad.status_code == 422
+
+
+def test_forecast_cone_and_calibration(
+    client: TestClient, auth_headers: dict[str, str], long_history: Session
+) -> None:
+    aid = find_asset_id(client, auth_headers, "AAPL")
+    response = client.get(
+        f"{API}/analysis/{aid}/forecast", params={"horizon": 63}, headers=auth_headers
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["horizon"] == 63 and body["drift"] == "zero" and body["synthetic_data"] is True
+    cone = body["cone"]
+    assert cone[0]["day"] == 1 and cone[-1]["day"] == 63
+    assert all(p["p5"] < p["p25"] < p["p50"] < p["p75"] < p["p95"] for p in cone)
+    assert cone[-1]["p50"] == pytest.approx(body["last_price"])
+    assert body["annualized_volatility"] > 0
+    calibration = body["calibration"]
+    assert calibration is not None and calibration["forecasts"] >= 20
+    assert 0 <= calibration["coverage_90"] <= 1
+
+
+def test_forecast_validation(
+    client: TestClient, auth_headers: dict[str, str], long_history: Session
+) -> None:
+    aid = find_asset_id(client, auth_headers, "AAPL")
+    too_far = client.get(
+        f"{API}/analysis/{aid}/forecast", params={"horizon": 400}, headers=auth_headers
+    )
+    assert too_far.status_code == 422
+    bad = client.get(f"{API}/analysis/{aid}/forecast", params={"drift": "up"}, headers=auth_headers)
+    assert bad.status_code == 422
