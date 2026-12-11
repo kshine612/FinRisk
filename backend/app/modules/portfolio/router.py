@@ -14,6 +14,7 @@ from app.database.session import get_db
 from app.modules.portfolio.schemas import (
     BacktestOut,
     OptimizationOut,
+    PerformanceOut,
     PortfolioCreate,
     PortfolioOut,
     PortfolioRiskOut,
@@ -175,3 +176,9 @@ def run_backtest(
         cost_bps=cost_bps,
         max_weight=max_weight,
     )
+
+
+@router.get("/{portfolio_id}/performance", response_model=PerformanceOut)
+def get_performance(portfolio_id: uuid.UUID, service: Service) -> PerformanceOut:
+    """Value, money invested and time-weighted return over the portfolio's life."""
+    return service.performance(portfolio_id)

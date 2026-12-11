@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { USER, apiError, mockApi, renderApp } from "../../test/utils";
 import { OptimizePanel } from "./OptimizePanel";
 import { BacktestPanel } from "./BacktestPanel";
+import { PerformancePanel } from "./PerformancePanel";
 import { PositionsPanel } from "./PositionsPanel";
 import { SimulationPanel } from "./SimulationPanel";
 import { StressPanel } from "./StressPanel";
@@ -232,5 +233,30 @@ describe("BacktestPanel", () => {
 
     await userEvent.selectOptions(screen.getByLabelText("Rebalance every"), "63");
     await vi.waitFor(() => expect(urls.some((u) => u.searchParams.get("rebalance_every") === "63")).toBe(true));
+  });
+});
+
+describe("PerformancePanel", () => {
+  it("shows value, money put in and time-weighted return", async () => {
+    mockApi(me, (url) =>
+      url.pathname.endsWith("/performance")
+        ? {
+            body: {
+              portfolio_id: "p1", currency: "INR", start_date: "2024-01-02", end_date: "2024-12-31",
+              current_value_base: 120000, net_invested_base: 100000, gain_base: 20000, twr_total: 0.18,
+              twr_annualized: null, annualized_volatility: 0.12, max_drawdown: 0.07, synthetic_data: true,
+              notes: ["Time-weighted return: ignores deposit timing."],
+              curve: [
+                { date: "2024-01-02", value_base: 100000, net_invested_base: 100000, twr_index: 1 },
+                { date: "2024-12-31", value_base: 120000, net_invested_base: 100000, twr_index: 1.18 },
+              ],
+            },
+          }
+        : undefined,
+    );
+    renderApp(<PerformancePanel portfolioId="p1" />);
+    expect(await screen.findByText("Time-weighted return")).toBeInTheDocument();
+    expect(screen.getByText("18.0%")).toBeInTheDocument();
+    expect(screen.getByTitle("Needs at least 60 days of history")).toBeInTheDocument();
   });
 });

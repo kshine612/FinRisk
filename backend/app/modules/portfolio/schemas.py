@@ -258,3 +258,27 @@ class BacktestOut(BaseModel):
     synthetic_data: bool
     strategies: list[BacktestStrategyOut]
     notes: list[str]
+
+
+class PerformancePointOut(BaseModel):
+    date: date
+    value_base: float
+    net_invested_base: float
+    twr_index: float  # growth of 1.0, time-weighted
+
+
+class PerformanceOut(BaseModel):
+    portfolio_id: uuid.UUID
+    currency: str
+    start_date: date
+    end_date: date
+    current_value_base: float
+    net_invested_base: float
+    gain_base: float  # current value minus net invested (fees count against it)
+    twr_total: float
+    twr_annualized: float | None  # null for histories shorter than 60 days
+    annualized_volatility: float | None
+    max_drawdown: float
+    synthetic_data: bool
+    curve: list[PerformancePointOut]
+    notes: list[str]

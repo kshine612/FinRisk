@@ -7,6 +7,7 @@ import { OptimizePanel } from "./portfolio/OptimizePanel";
 import { PositionsPanel } from "./portfolio/PositionsPanel";
 import { RiskPanel } from "./portfolio/RiskPanel";
 import { SimulationPanel } from "./portfolio/SimulationPanel";
+import { PerformancePanel } from "./portfolio/PerformancePanel";
 import { BacktestPanel } from "./portfolio/BacktestPanel";
 import { StressPanel } from "./portfolio/StressPanel";
 import { TransactionsPanel } from "./portfolio/TransactionsPanel";
@@ -14,6 +15,7 @@ import { TransactionsPanel } from "./portfolio/TransactionsPanel";
 const TABS = [
   { id: "positions", label: "Positions" },
   { id: "transactions", label: "Transactions" },
+  { id: "performance", label: "Performance" },
   { id: "risk", label: "Risk" },
   { id: "optimize", label: "Optimize" },
   { id: "stress", label: "Stress test" },
@@ -70,6 +72,7 @@ export function PortfolioPage() {
         {tab === "optimize" && <OptimizePanel portfolioId={portfolioId} />}
         {tab === "stress" && <StressPanel portfolioId={portfolioId} />}
         {tab === "simulation" && <SimulationPanel portfolioId={portfolioId} />}
+        {tab === "performance" && <PerformancePanel portfolioId={portfolioId} />}
         {tab === "backtest" && <BacktestPanel portfolioId={portfolioId} />}
       </div>
     </>

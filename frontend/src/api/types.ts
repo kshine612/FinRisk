@@ -311,3 +311,27 @@ export interface BacktestResult {
   strategies: BacktestStrategy[];
   notes: string[];
 }
+
+export interface PerformancePoint {
+  date: string;
+  value_base: number;
+  net_invested_base: number;
+  twr_index: number;
+}
+
+export interface PerformanceResult {
+  portfolio_id: string;
+  currency: string;
+  start_date: string;
+  end_date: string;
+  current_value_base: number;
+  net_invested_base: number;
+  gain_base: number;
+  twr_total: number;
+  twr_annualized: number | null;
+  annualized_volatility: number | null;
+  max_drawdown: number;
+  synthetic_data: boolean;
+  curve: PerformancePoint[];
+  notes: string[];
+}

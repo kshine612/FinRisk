@@ -23,6 +23,8 @@ from app.modules.portfolio.schemas import (
     HistoricalWindowOut,
     MaxDrawdownOut,
     OptimizationOut,
+    PerformanceOut,
+    PerformancePointOut,
     PortfolioCreate,
     PortfolioRiskOut,
     PortfolioStats,
@@ -36,7 +38,7 @@ from app.modules.portfolio.schemas import (
     StressRequest,
     TransactionCreate,
 )
-from app.quant import backtest, risk, simulation, stress
+from app.quant import backtest, performance, risk, simulation, stress
 from app.quant import portfolio as quant_portfolio
 from app.quant.returns import convert_prices, log_returns
 
@@ -703,6 +705,104 @@ class PortfolioService:
                     ],
                 )
                 for r in results
+            ],
+            notes=notes,
+        )
+
+    # ----- performance over time ---------------------------------------------------------------
+
+    def performance(self, portfolio_id: uuid.UUID) -> PerformanceOut:
+        portfolio = self.get_portfolio(portfolio_id)
+        book = self._ledger(portfolio)
+        transactions = self._transactions(portfolio.id)
+        if not transactions:
+            raise UnprocessableError("The portfolio has no transactions", code="empty_portfolio")
+
+        frames: dict[uuid.UUID, pd.DataFrame] = {}
+        for asset_id, history in book.histories.items():
+            if history.frame.empty:
+                raise UnprocessableError("Some positions have no price data", code="no_price_data")
+            frames[asset_id] = history.frame
+        first_trade = pd.Timestamp(transactions[0].trade_date)
+        dates = sorted(set().union(*(f.index[f.index >= first_trade] for f in frames.values())))
+        if len(dates) < 2:
+            raise UnprocessableError(
+                "Not enough price history after the first trade", code="insufficient_data"
+            )
+        index = pd.DatetimeIndex(dates)
+
+        quantity = {a: pd.Series(0.0, index=index) for a in frames}
+        flows = pd.Series(0.0, index=index)
+        for t in transactions:
+            history = book.histories[t.asset_id]
+            slot = int(index.searchsorted(pd.Timestamp(t.trade_date)))
+            if slot >= len(index):
+                continue  # traded after the last price: no effect on the series yet
+            sign = 1.0 if t.side == "BUY" else -1.0
+            rate = 1.0
+            if history.currency != portfolio.base_currency:
+                rate, _ = self._rate_on(book.fx[history.currency], t.trade_date)
+            gross = float(t.quantity) * float(t.price)
+            fees = float(t.fees)
+            quantity[t.asset_id].iloc[slot:] += sign * float(t.quantity)
+            flows.iloc[slot] += (gross + fees if sign > 0 else -(gross - fees)) * rate
+
+        value = pd.Series(0.0, index=index)
+        for asset_id, frame in frames.items():
+            history = book.histories[asset_id]
+            price = frame["close"].reindex(index).ffill()
+            if history.currency != portfolio.base_currency:
+                rates = book.fx[history.currency]
+                rates = rates.reindex(rates.index.union(index)).ffill().reindex(index)
+                price = price * rates
+            held = quantity[asset_id] > 1e-12
+            if bool((held & price.isna()).any()):
+                raise UnprocessableError(
+                    "Some positions have no price (or exchange rate) for part of their history",
+                    code="no_price_data",
+                )
+            value += (quantity[asset_id] * price.fillna(0.0)).where(held, 0.0)
+
+        result = performance.summarize(value, flows)
+        values, invested, twr = result.values, result.net_invested, result.twr_index
+        step = max(1, -(-len(values) // 400))
+        keep = sorted(set(range(0, len(values), step)) | {len(values) - 1})
+        synthetic = any(h.synthetic for h in book.histories.values())
+        notes = [
+            "Time-weighted return: removes the effect of when you added or withdrew money. "
+            "Trades are treated as made at that day's price and holdings are valued at closing "
+            "prices; fees count as money put in.",
+            "Values use closing prices (not adjusted for dividends), in "
+            f"{portfolio.base_currency} at each day's exchange rate.",
+        ]
+        if book.rate_fallback:
+            notes.append(
+                "Some trades predate the stored exchange rates; the earliest rate was used."
+            )
+        if synthetic:
+            notes.append("Prices come from a synthetic demo source: not real performance.")
+        current = float(values.iloc[-1])
+        return PerformanceOut(
+            portfolio_id=portfolio.id,
+            currency=portfolio.base_currency,
+            start_date=values.index[0].date(),
+            end_date=values.index[-1].date(),
+            current_value_base=current,
+            net_invested_base=float(invested.iloc[-1]),
+            gain_base=current - float(invested.iloc[-1]),
+            twr_total=result.total_return,
+            twr_annualized=result.annualized_return,
+            annualized_volatility=result.annualized_volatility,
+            max_drawdown=result.max_drawdown,
+            synthetic_data=synthetic,
+            curve=[
+                PerformancePointOut(
+                    date=values.index[i].date(),
+                    value_base=float(values.iloc[i]),
+                    net_invested_base=float(invested.iloc[i]),
+                    twr_index=float(twr.iloc[i]),
+                )
+                for i in keep
             ],
             notes=notes,
         )

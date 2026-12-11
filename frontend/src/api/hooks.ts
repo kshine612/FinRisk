@@ -19,6 +19,7 @@ import type {
   Transaction,
   BacktestResult,
   Outlook,
+  PerformanceResult,
 } from "./types";
 
 export const keys = {
@@ -171,5 +172,12 @@ export const useBacktest = (
   useQuery({
     queryKey: ["portfolio", id, "backtest", params] as const,
     queryFn: () => request<BacktestResult>(`/portfolios/${id}/backtest`, { query: params }),
+    retry: false,
+  });
+
+export const usePerformance = (id: string) =>
+  useQuery({
+    queryKey: ["portfolio", id, "performance"] as const,
+    queryFn: () => request<PerformanceResult>(`/portfolios/${id}/performance`),
     retry: false,
   });

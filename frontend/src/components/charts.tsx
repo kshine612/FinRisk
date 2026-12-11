@@ -229,7 +229,17 @@ export interface CurveSeries {
 
 export const STRATEGY_COLORS = ["var(--c-price)", "var(--c-a)", "var(--c-b)", "#b45309", "#7c3aed"];
 
-export function GrowthChart({ series, label, height = 340 }: { series: CurveSeries[]; label: string; height?: number }) {
+export function GrowthChart({
+  series,
+  label,
+  height = 340,
+  baseline = 1,
+}: {
+  series: CurveSeries[];
+  label: string;
+  height?: number;
+  baseline?: number | null;
+}) {
   const byDate = new Map<string, Record<string, number | string>>();
   for (const s of series) {
     for (const p of s.points) {
@@ -245,14 +255,14 @@ export function GrowthChart({ series, label, height = 340 }: { series: CurveSeri
         <LineChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
           <CartesianGrid stroke={COLORS.grid} strokeDasharray="3 3" />
           <XAxis dataKey="date" tickFormatter={(d: string) => formatDate(d)} minTickGap={48} {...axisProps} />
-          <YAxis width={56} domain={["auto", "auto"]} tickFormatter={(v: number) => v.toFixed(2)} {...axisProps} />
+          <YAxis width={56} domain={["auto", "auto"]} tickFormatter={(v: number) => (Math.abs(v) >= 1000 ? v.toLocaleString("en", { maximumFractionDigits: 0 }) : v.toFixed(2))} {...axisProps} />
           <Tooltip
             labelFormatter={(d) => formatDate(String(d))}
-            formatter={(value, name) => [typeof value === "number" ? value.toFixed(3) : String(value), String(name)]}
+            formatter={(value, name) => [typeof value === "number" ? (Math.abs(value) >= 1000 ? value.toLocaleString("en", { maximumFractionDigits: 0 }) : value.toFixed(3)) : String(value), String(name)]}
             contentStyle={{ background: "var(--surface)", border: "1px solid var(--border)" }}
           />
           <Legend />
-          <ReferenceLine y={1} stroke={COLORS.text} strokeDasharray="4 4" />
+          {baseline !== null && <ReferenceLine y={baseline} stroke={COLORS.text} strokeDasharray="4 4" />}
           {series.map((s) => (
             <Line key={s.name} type="monotone" dataKey={s.name} stroke={s.color} strokeWidth={2} dot={false} isAnimationActive={false} />
           ))}
