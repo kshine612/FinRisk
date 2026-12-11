@@ -12,6 +12,7 @@ from app.core.config import Settings, get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import add_request_logging, configure_logging
 from app.core.metrics import metrics
+from app.core.security_headers import add_security_headers
 from app.database.health import check_database
 from app.database.session import get_db
 
@@ -25,6 +26,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         version="1.0.0",
         description="Multi-asset financial intelligence and portfolio optimization platform",
         debug=settings.DEBUG,
+        docs_url="/docs" if settings.docs_enabled else None,
+        redoc_url="/redoc" if settings.docs_enabled else None,
+        openapi_url="/openapi.json" if settings.docs_enabled else None,
     )
     register_exception_handlers(app)
     if settings.cors_origins:
@@ -35,6 +39,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             allow_methods=["GET", "POST", "DELETE"],
             allow_headers=["Authorization", "Content-Type"],
         )
+    add_security_headers(app)
     add_request_logging(app, api_prefix=settings.API_V1_PREFIX)
     app.include_router(api_router, prefix=settings.API_V1_PREFIX)
     wire_dependencies(app)

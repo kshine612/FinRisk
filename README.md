@@ -39,7 +39,7 @@ Phase 1 (backend foundation) and Phase 2 (analytics and portfolios on demo data)
   (long-only, in-sample; compares current and target allocation)
 - Modules reach each other only through ports (`app/core/ports.py`), wired in `app/api/wiring.py`
 - CI (ruff, mypy, import-linter, pytest)
-- 351 backend tests (unit and integration), run on SQLite and on PostgreSQL, plus 39 frontend tests
+- 362 backend tests (unit and integration), run on SQLite and on PostgreSQL, plus 39 frontend tests
 
 Portfolios are private to their owner. Base-currency cost basis and P&L use the exchange rate on each
 trade date (so they include currency moves); asset-currency figures are shown alongside.
@@ -144,3 +144,5 @@ Every response carries an `X-Request-ID` header (a client-supplied safe value is
 Latency budgets for the heavy endpoints (risk, optimization, stress, simulation, backtest, performance, analysis) run with the normal suite; `pytest -m performance -s` prints the timings. On three years of daily bars each call takes well under half a second, so no result caching is needed yet.
 
 The web app has a **Jobs** page (top bar) listing recent background runs, such as the daily data ingestion, with status, attempt, duration and result or error.
+
+See [SECURITY.md](SECURITY.md) for what is protected, what to configure for production and the known limits.

@@ -88,5 +88,16 @@ jobs:
             finrisk-backend python -c "import app.main" 2>/dev/null; then
             echo "expected a startup failure"; exit 1
           fi
+      - name: Web image sends security headers on every static response
+        run: |
+          docker run -d --name web --add-host api:127.0.0.1 -p 8080:8080 finrisk-web
+          sleep 3
+          for path in / /assets/does-not-exist.js /some/spa/route; do
+            headers=$(curl -s -D - -o /dev/null "http://127.0.0.1:8080$path")
+            for h in "x-content-type-options: nosniff" "x-frame-options: DENY" "content-security-policy: default-src 'self'"; do
+              echo "$headers" | grep -qi "$h" || { echo "missing '$h' on $path"; echo "$headers"; exit 1; }
+            done
+          done
+          docker rm -f web
       - name: Compose file is valid
         run: JWT_SECRET_KEY=ci-only-secret-key-that-is-long-enough docker compose --profile app config -q
