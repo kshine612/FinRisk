@@ -38,7 +38,7 @@ Phase 1 (backend foundation) and Phase 2 (analytics and portfolios on demo data)
   (long-only, in-sample; compares current and target allocation)
 - Modules reach each other only through ports (`app/core/ports.py`), wired in `app/api/wiring.py`
 - CI (ruff, mypy, import-linter, pytest)
-- 332 backend tests (unit and integration), run on SQLite and on PostgreSQL, plus 34 frontend tests
+- 342 backend tests (unit and integration), run on SQLite and on PostgreSQL, plus 34 frontend tests
 
 Portfolios are private to their owner. Base-currency cost basis and P&L use the exchange rate on each
 trade date (so they include currency moves); asset-currency figures are shown alongside.
@@ -139,3 +139,5 @@ Layering rules are enforced by `import-linter` (see `backend/pyproject.toml`).
 Set `RATE_LIMIT_BACKEND=redis` to share the login failure limit across API workers (the compose `app` profile does this). If Redis is down the limiter falls back to a per-process count.
 
 Every response carries an `X-Request-ID` header (a client-supplied safe value is kept), and the same id appears in the request log line. Set `METRICS_ENABLED=true` (optionally with `METRICS_TOKEN`) to expose request counts and latency per route at `/metrics` in Prometheus format; counts are per process.
+
+Latency budgets for the heavy endpoints (risk, optimization, stress, simulation, backtest, performance, analysis) run with the normal suite; `pytest -m performance -s` prints the timings. On three years of daily bars each call takes well under half a second, so no result caching is needed yet.

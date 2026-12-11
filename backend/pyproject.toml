@@ -38,6 +38,7 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = ["performance: latency budgets for the heavy endpoints (generous, to catch regressions)"]
 filterwarnings = [
     # SQLite stores Numeric as float; tests on SQLite compare with a tolerance.
     "ignore:Dialect sqlite.*Decimal:sqlalchemy.exc.SAWarning",
