@@ -127,6 +127,15 @@ export function PercentBarChart({
   );
 }
 
+/** Short axis labels such as 3.9M or 1,820, so they fit on a phone. */
+function compactTick(v: number): string {
+  return Math.abs(v) >= 10000
+    ? new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(v)
+    : Math.abs(v) >= 100
+      ? v.toFixed(0)
+      : v.toFixed(2);
+}
+
 export interface FanPoint {
   day: number;
   p5: number;
@@ -162,7 +171,7 @@ export function FanChart({
         <LineChart data={points} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
           <CartesianGrid stroke={COLORS.grid} strokeDasharray="3 3" />
           <XAxis dataKey="day" type="number" domain={[0, "dataMax"]} tickFormatter={(d: number) => `${d}d`} {...axisProps} />
-          <YAxis width={72} domain={["auto", "auto"]} tickFormatter={(v: number) => formatValue(v)} {...axisProps} />
+          <YAxis width={56} domain={["auto", "auto"]} tickFormatter={compactTick} {...axisProps} />
           <Tooltip
             labelFormatter={(d) => `Day ${String(d)}`}
             formatter={(value, name) => [formatValue(typeof value === "number" ? value : 0), String(name)]}
@@ -255,7 +264,7 @@ export function GrowthChart({
         <LineChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
           <CartesianGrid stroke={COLORS.grid} strokeDasharray="3 3" />
           <XAxis dataKey="date" tickFormatter={(d: string) => formatDate(d)} minTickGap={48} {...axisProps} />
-          <YAxis width={56} domain={["auto", "auto"]} tickFormatter={(v: number) => (Math.abs(v) >= 1000 ? v.toLocaleString("en", { maximumFractionDigits: 0 }) : v.toFixed(2))} {...axisProps} />
+          <YAxis width={56} domain={["auto", "auto"]} tickFormatter={compactTick} {...axisProps} />
           <Tooltip
             labelFormatter={(d) => formatDate(String(d))}
             formatter={(value, name) => [typeof value === "number" ? (Math.abs(value) >= 1000 ? value.toLocaleString("en", { maximumFractionDigits: 0 }) : value.toFixed(3)) : String(value), String(name)]}

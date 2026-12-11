@@ -29,4 +29,20 @@ describe("PatternsCard", () => {
     await userEvent.selectOptions(screen.getByLabelText("Look back"), "250");
     await vi.waitFor(() => expect(days).toContain("250"));
   });
+
+  it("shows the latest dozen and expands on request", async () => {
+    const many = Array.from({ length: 15 }, (_, i) => ({
+      date: `2024-12-${String(30 - i).padStart(2, "0")}`, pattern: "doji", label: "Doji", kind: "candlestick",
+      direction: "neutral", description: "Indecision.", close: 100,
+    }));
+    mockApi(me, (url) =>
+      url.pathname.endsWith("/patterns")
+        ? { body: { asset_id: "a1", symbol: "AAPL", as_of: "2024-12-31", days: 90, counts: { doji: 15 }, synthetic_data: true, notes: [], patterns: many } }
+        : undefined,
+    );
+    renderApp(<PatternsCard assetId="a1" />);
+    expect(await screen.findAllByRole("rowheader", { name: "Doji" })).toHaveLength(12);
+    await userEvent.click(screen.getByRole("button", { name: "Show all 15" }));
+    expect(screen.getAllByRole("rowheader", { name: "Doji" })).toHaveLength(15);
+  });
 });

@@ -17,7 +17,7 @@ export function OutlookCard({ assetId }: { assetId: string }) {
       {isLoading && <Loading />}
       {data && (
         <>
-          <p>
+          <p className="score-line">
             <strong className="big" aria-label="Outlook score">
               {data.score.toFixed(0)}
             </strong>

@@ -154,3 +154,5 @@ table.corr td, table.corr th { text-align: center; }
 }
 .badge.ok { background: var(--pos-bg, #dcfce7); color: var(--pos); }
 .badge.bad { background: var(--neg-bg, #fee2e2); color: var(--neg); }
+.big { font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.score-line { display: flex; align-items: baseline; gap: 8px; }

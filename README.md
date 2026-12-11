@@ -39,7 +39,7 @@ Phase 1 (backend foundation) and Phase 2 (analytics and portfolios on demo data)
   (long-only, in-sample; compares current and target allocation)
 - Modules reach each other only through ports (`app/core/ports.py`), wired in `app/api/wiring.py`
 - CI (ruff, mypy, import-linter, pytest)
-- 351 backend tests (unit and integration), run on SQLite and on PostgreSQL, plus 38 frontend tests
+- 351 backend tests (unit and integration), run on SQLite and on PostgreSQL, plus 39 frontend tests
 
 Portfolios are private to their owner. Base-currency cost basis and P&L use the exchange rate on each
 trade date (so they include currency moves); asset-currency figures are shown alongside.
