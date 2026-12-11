@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     # "memory" counts failures per process; "redis" shares them across API workers.
     RATE_LIMIT_BACKEND: Literal["memory", "redis"] = "memory"
 
+    # Prometheus-style /metrics: off by default; a METRICS_TOKEN must then be sent as a bearer.
+    METRICS_ENABLED: bool = False
+    METRICS_TOKEN: str = ""
+
     MARKET_DATA_PROVIDER: str = "demo"
 
     # Scheduled ingestion (Celery beat), in UTC. Weekdays only.

@@ -1,8 +1,9 @@
+import hmac
 from typing import Annotated
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy.orm import Session
 
 from app.api.router import api_router
@@ -10,6 +11,7 @@ from app.api.wiring import wire_dependencies
 from app.core.config import Settings, get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import add_request_logging, configure_logging
+from app.core.metrics import metrics
 from app.database.health import check_database
 from app.database.session import get_db
 
@@ -33,7 +35,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             allow_methods=["GET", "POST", "DELETE"],
             allow_headers=["Authorization", "Content-Type"],
         )
-    add_request_logging(app)
+    add_request_logging(app, api_prefix=settings.API_V1_PREFIX)
     app.include_router(api_router, prefix=settings.API_V1_PREFIX)
     wire_dependencies(app)
 
@@ -60,6 +62,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "migration_head": status.head_revision,
             },
         )
+
+    if settings.METRICS_ENABLED:
+
+        @app.get("/metrics", tags=["health"], include_in_schema=False)
+        def metrics_endpoint(request: Request) -> PlainTextResponse:
+            """Request counts and latency per route, in Prometheus text format."""
+            token = settings.METRICS_TOKEN
+            if token:
+                supplied = request.headers.get("Authorization", "")
+                if not hmac.compare_digest(supplied, f"Bearer {token}"):
+                    return PlainTextResponse("Unauthorized", status_code=401)
+            return PlainTextResponse(
+                metrics.render(), media_type="text/plain; version=0.0.4; charset=utf-8"
+            )
 
     return app
 
