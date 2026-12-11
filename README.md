@@ -7,7 +7,7 @@ This is a research and decision-support project, not investment advice.
 
 ## Status
 
-Phase 1 (backend foundation) and Phase 2 (analytics and portfolios on demo data) are in place:
+The backend, the web app and the background worker are complete. See the [user guide](docs/USER_GUIDE.md) for a tour with screenshots. In place:
 
 - FastAPI app with a JSON error envelope, `/health` and `/health/ready`
 - SQLAlchemy 2 + Alembic, with an initial migration (users, assets, provider mappings, price bars)
@@ -43,7 +43,7 @@ Phase 1 (backend foundation) and Phase 2 (analytics and portfolios on demo data)
 
 Portfolios are private to their owner. Base-currency cost basis and P&L use the exchange rate on each
 trade date (so they include currency moves); asset-currency figures are shown alongside.
-All results on demo data carry `synthetic_data: true`. No real vendor adapter exists yet.
+All results carry `synthetic_data: true`. FinRisk deliberately runs on synthetic demo data only: there are no vendor adapters or licensing needs.
 
 ## Tests
 
