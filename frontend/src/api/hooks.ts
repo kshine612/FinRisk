@@ -19,6 +19,7 @@ import type {
   Transaction,
   BacktestResult,
   Forecast,
+  JobRun,
   Outlook,
   PatternsResult,
   PerformanceResult,
@@ -196,4 +197,12 @@ export const useForecast = (assetId: string, horizon: number, drift: string) =>
     queryKey: ["forecast", assetId, horizon, drift] as const,
     queryFn: () => request<Forecast>(`/analysis/${assetId}/forecast`, { query: { horizon, drift } }),
     retry: false,
+  });
+
+export const useJobRuns = (name: string) =>
+  useQuery({
+    queryKey: ["jobs", name] as const,
+    queryFn: () => request<JobRun[]>("/jobs", { query: { limit: 50, ...(name ? { name } : {}) } }),
+    // Keep checking while something is still running.
+    refetchInterval: (query) => (query.state.data?.some((r) => r.status === "running") ? 5000 : false),
   });

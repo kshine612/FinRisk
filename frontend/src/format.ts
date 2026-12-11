@@ -50,3 +50,22 @@ export const OBJECTIVE_LABELS = {
   max_sharpe: "Maximum Sharpe",
   risk_parity: "Risk parity",
 } as const;
+
+/** "11 Dec 2026, 16:45" in the viewer's time zone. */
+export function formatDateTime(iso: string | null | undefined): string {
+  if (!iso) return DASH;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const day = formatDate(`${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`);
+  return `${day}, ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** Elapsed time between two ISO timestamps, such as "42 s" or "3 min 5 s". */
+export function formatDuration(startIso: string, endIso: string | null | undefined): string {
+  if (!endIso) return DASH;
+  const seconds = Math.max(0, Math.round((new Date(endIso).getTime() - new Date(startIso).getTime()) / 1000));
+  if (seconds < 60) return `${seconds} s`;
+  const minutes = Math.floor(seconds / 60);
+  return minutes < 60 ? `${minutes} min ${seconds % 60} s` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}

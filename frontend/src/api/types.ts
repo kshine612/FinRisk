@@ -380,3 +380,14 @@ export interface Forecast {
   synthetic_data: boolean;
   notes: string[];
 }
+
+export interface JobRun {
+  id: string;
+  name: string;
+  status: "running" | "succeeded" | "failed";
+  attempt: number;
+  started_at: string;
+  finished_at: string | null;
+  result: Record<string, unknown> | null;
+  error: string | null;
+}
