@@ -7,10 +7,11 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import NotFoundError
+from app.core.ports import require_admin
 from app.database.session import get_db
 from app.modules.jobs import service
 
-router = APIRouter(prefix="/jobs", tags=["jobs"])
+router = APIRouter(prefix="/jobs", tags=["jobs"], dependencies=[Depends(require_admin)])
 
 
 class JobRunOut(BaseModel):

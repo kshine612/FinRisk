@@ -32,14 +32,14 @@ The backend, the web app and the background worker are complete. See the [user g
 - Outlook score: `GET /analysis/{asset_id}/outlook` (0–100 factor scorecard: momentum, trend, volatility, drawdown, RSI; descriptive, not a forecast)
 - Optimization: `GET /portfolios/{id}/optimization?objective=min_variance|max_sharpe|risk_parity&max_weight=`
 - Backtest: `GET /portfolios/{id}/backtest?strategies=&lookback=&rebalance_every=&cost_bps=&max_weight=` (walk-forward equal weight, min variance, risk parity, max Sharpe vs current weights, with trading costs)
-- Jobs: `GET /jobs`, `GET /jobs/{id}` (history of background runs such as the daily ingestion: status, attempt, result, error)
+- Jobs (administrators only): `GET /jobs`, `GET /jobs/{id}` (history of background runs such as the daily ingestion: status, attempt, result, error)
 - Performance: `GET /portfolios/{id}/performance` (value over time, net money invested, time-weighted return)
 - Stress test: `POST /portfolios/{id}/stress` (standard and custom equity/gold/FX shocks, worst 1/5/21-day historical windows)
 - Monte Carlo: `GET /portfolios/{id}/simulation?horizon=&paths=&method=bootstrap|normal&seed=` (percentile fan, loss probability, drawdown)
   (long-only, in-sample; compares current and target allocation)
 - Modules reach each other only through ports (`app/core/ports.py`), wired in `app/api/wiring.py`
 - CI (ruff, mypy, import-linter, pytest)
-- 362 backend tests (unit and integration), run on SQLite and on PostgreSQL, plus 39 frontend tests
+- 366 backend tests (unit and integration), run on SQLite and on PostgreSQL, plus 40 frontend tests
 
 Portfolios are private to their owner. Base-currency cost basis and P&L use the exchange rate on each
 trade date (so they include currency moves); asset-currency figures are shown alongside.
@@ -156,6 +156,6 @@ Every response carries an `X-Request-ID` header (a client-supplied safe value is
 
 Latency budgets for the heavy endpoints (risk, optimization, stress, simulation, backtest, performance, analysis) run with the normal suite; `pytest -m performance -s` prints the timings. On three years of daily bars each call takes well under half a second, so no result caching is needed yet.
 
-The web app has a **Jobs** page (top bar) listing recent background runs, such as the daily data ingestion, with status, attempt, duration and result or error.
+Administrators get a **Jobs** page (top bar; grant access with `uv run python -m app.cli make-admin EMAIL`) listing recent background runs, such as the daily data ingestion, with status, attempt, duration and result or error.
 
 See [SECURITY.md](SECURITY.md) for what is protected, what to configure for production and the known limits.

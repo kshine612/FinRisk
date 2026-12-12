@@ -14,6 +14,7 @@ from app.database.seed import seed_reference_data
 from app.database.session import get_db
 from app.main import create_app
 from app.modules.auth import dependencies as auth_dependencies
+from app.modules.auth import service as auth_service
 from app.modules.market_data.providers.registry import build_fx_providers, build_providers
 from app.modules.market_data.services.fx_ingestion import FxIngestionService
 from app.modules.market_data.services.ingestion import IngestionService
@@ -100,6 +101,15 @@ def client(engine: Engine, settings: Settings) -> Iterator[TestClient]:
 def auth_headers(client: TestClient) -> dict[str, str]:
     email = "kj@example.com"
     client.post(f"{API}/auth/register", json={"email": email, "password": TEST_PASSWORD})
+    response = client.post(f"{API}/auth/login", data={"username": email, "password": TEST_PASSWORD})
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+@pytest.fixture
+def admin_headers(client: TestClient, db: Session) -> dict[str, str]:
+    email = "admin@example.com"
+    client.post(f"{API}/auth/register", json={"email": email, "password": TEST_PASSWORD})
+    assert auth_service.set_admin(db, email, True) is not None
     response = client.post(f"{API}/auth/login", data={"username": email, "password": TEST_PASSWORD})
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 

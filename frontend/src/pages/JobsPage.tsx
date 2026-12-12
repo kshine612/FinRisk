@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { useJobRuns } from "../api/hooks";
+import { useAuth } from "../auth/AuthContext";
 import { Card, Empty, ErrorNotice, Loading } from "../components/ui";
 import { formatDateTime, formatDuration } from "../format";
 
@@ -22,6 +23,20 @@ function summary(result: Record<string, unknown> | null): string {
 }
 
 export function JobsPage() {
+  const { user } = useAuth();
+  if (user && !user.is_admin) return <AdminOnly />;
+  return <JobsList />;
+}
+
+function AdminOnly() {
+  return (
+    <Card title="Administrators only">
+      <p>Background job history is visible to administrators. Ask an administrator for access.</p>
+    </Card>
+  );
+}
+
+function JobsList() {
   const [name, setName] = useState("");
   const { data, error, isLoading, refetch, isFetching } = useJobRuns(name);
 

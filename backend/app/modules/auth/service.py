@@ -40,5 +40,15 @@ def authenticate(db: Session, email: str, password: str) -> User | None:
     return user
 
 
+def set_admin(db: Session, email: str, admin: bool) -> User | None:
+    """Grant or revoke administrator rights. Returns None when no such user exists."""
+    user = db.scalar(select(User).where(User.email == normalize_email(email)))
+    if user is None:
+        return None
+    user.is_admin = admin
+    db.commit()
+    return user
+
+
 def get_user(db: Session, user_id: uuid.UUID) -> User | None:
     return db.get(User, user_id)

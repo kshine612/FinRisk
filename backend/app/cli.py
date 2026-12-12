@@ -2,6 +2,7 @@
 
     uv run python -m app.cli seed
     uv run python -m app.cli ingest [--start 2023-01-01] [--end 2026-12-01] [--symbol RELIANCE]
+    uv run python -m app.cli make-admin you@example.com
     uv run python -m app.cli ingest-fx [--base USD] [--quote INR] [--start ...] [--end ...]
 
 `ingest` without --symbol also loads the USDINR rate, which risk analysis needs to express
@@ -19,6 +20,7 @@ from app.core.exceptions import AppError
 from app.database.seed import seed_reference_data
 from app.database.session import get_session_factory
 from app.jobs.ingest import run_ingestion
+from app.modules.auth import service as auth_service
 from app.modules.market_data.interfaces import ProviderError
 from app.modules.market_data.providers.registry import build_fx_providers, build_providers
 from app.modules.market_data.repositories.assets import AssetRepository
@@ -65,12 +67,26 @@ def main(argv: list[str] | None = None) -> int:
     fx.add_argument("--quote", default="INR")
     fx.add_argument("--start", type=date.fromisoformat)
     fx.add_argument("--end", type=date.fromisoformat)
+    for name, text in (
+        ("make-admin", "Let a user see administrator pages (such as background jobs)"),
+        ("revoke-admin", "Remove a user's administrator rights"),
+    ):
+        sub.add_parser(name, help=text).add_argument("email")
     args = parser.parse_args(argv)
 
     with get_session_factory()() as db:
         if args.command == "seed":
             seed_reference_data(db)
             print("Seeded reference data.")
+            return 0
+
+        if args.command in ("make-admin", "revoke-admin"):
+            granted = args.command == "make-admin"
+            user = auth_service.set_admin(db, args.email, granted)
+            if user is None:
+                print(f"No user with email {args.email}", file=sys.stderr)
+                return 1
+            print(f"{user.email} is {'now' if granted else 'no longer'} an administrator.")
             return 0
 
         end = args.end or datetime.now(UTC).date()

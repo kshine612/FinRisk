@@ -15,6 +15,7 @@ class UserOut(BaseModel):
     id: uuid.UUID
     email: EmailStr
     is_active: bool
+    is_admin: bool
     created_at: datetime
 
 

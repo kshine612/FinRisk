@@ -6,7 +6,8 @@ import { formatDuration } from "../format";
 import { USER, mockApi, renderApp } from "../test/utils";
 import { JobsPage } from "./JobsPage";
 
-const me = (url: URL) => (url.pathname.endsWith("/auth/me") ? { body: USER } : undefined);
+const ADMIN = { ...USER, is_admin: true };
+const me = (url: URL) => (url.pathname.endsWith("/auth/me") ? { body: ADMIN } : undefined);
 
 const run = (id: string, status: string, extra: object = {}) => ({
   id, name: "daily_ingestion", status, attempt: 1, started_at: "2026-12-10T22:00:00Z",
@@ -44,6 +45,12 @@ describe("JobsPage", () => {
     expect(await screen.findByText(/No runs yet/)).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText("Job"), "daily_ingestion");
     await vi.waitFor(() => expect(names).toContain("daily_ingestion"));
+  });
+
+  it("tells other users that the page is for administrators", async () => {
+    mockApi((url) => (url.pathname.endsWith("/auth/me") ? { body: USER } : undefined));
+    renderApp(<JobsPage />);
+    expect(await screen.findByText("Administrators only")).toBeInTheDocument();
   });
 
   it("formats durations", () => {

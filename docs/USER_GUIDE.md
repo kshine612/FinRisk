@@ -76,7 +76,7 @@ rather than a fair contender.
 
 ## 5. Background jobs
 
-The **Jobs** page lists the scheduled data ingestion and any other background runs with status,
+Administrators (see `make-admin` in the README) also get a **Jobs** page, which lists the scheduled data ingestion and any other background runs with status,
 attempt, duration and result or error.
 
 ![Jobs page](images/jobs.png)

@@ -15,6 +15,10 @@ public network.
 - **Login throttling:** repeated failures for the same address and email are blocked for a
   window. `RATE_LIMIT_BACKEND=redis` shares the count across workers and falls back to a
   per-process count if Redis is down.
+- **Administrators:** background job history (`/jobs`, including which symbols failed to ingest)
+  is limited to administrators. The flag lives on the user record and is checked on every request,
+  so revoking it takes effect immediately. Nobody becomes an admin through the API: grant it from
+  the server with `uv run python -m app.cli make-admin you@example.com` (and `revoke-admin`).
 - **Ownership:** every portfolio query is scoped to the signed-in user; other users get 404, not
   403, so ids cannot be probed. Tests cover reads, writes and every analytics endpoint.
 - **Headers:** the API sends `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`,
@@ -48,8 +52,6 @@ public network.
 - **Open registration:** anyone who can reach the API can create an account, and the register
   endpoint says when an email is already taken. Put sign-up behind an invite or a network
   boundary if that matters to you.
-- **Shared job history:** `GET /jobs` shows background job runs (including which symbols failed
-  to ingest) to any signed-in user. There is no admin role yet.
 - **Token storage:** the web app keeps the token in `sessionStorage`, so a cross-site-scripting
   bug would expose it. The CSP is the main defence; there are no refresh tokens or server-side
   revocation, so a stolen token works until it expires.

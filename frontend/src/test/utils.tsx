@@ -48,4 +48,4 @@ export function renderApp(ui: ReactElement, { route = "/", signedIn = true } = {
   );
 }
 
-export const USER = { id: "u1", email: "kj@example.com", is_active: true, created_at: "2026-01-01T00:00:00Z" };
+export const USER = { id: "u1", email: "kj@example.com", is_active: true, is_admin: false, created_at: "2026-01-01T00:00:00Z" };

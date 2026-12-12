@@ -12,7 +12,7 @@ export function Layout() {
           <nav aria-label="Main">
             <NavLink to="/assets">Assets</NavLink>
             <NavLink to="/portfolios">Portfolios</NavLink>
-            <NavLink to="/jobs">Jobs</NavLink>
+            {user?.is_admin && <NavLink to="/jobs">Jobs</NavLink>}
           </nav>
           <span className="spacer" />
           <span className="muted small">{user?.email}</span>

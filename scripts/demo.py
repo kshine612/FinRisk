@@ -79,6 +79,7 @@ def wait_for_api() -> None:
 def create_sample_data() -> None:
     print("- creating the demo account and a sample portfolio...", flush=True)
     call("POST", "/api/v1/auth/register", {"email": EMAIL, "password": PASSWORD})
+    run(["uv", "run", "python", "-m", "app.cli", "make-admin", EMAIL], BACKEND, "making the demo user an admin")
     _, login = call("POST", "/api/v1/auth/login", {"username": EMAIL, "password": PASSWORD}, form=True)
     token = login["access_token"]
     _, existing = call("GET", "/api/v1/portfolios", token=token)
