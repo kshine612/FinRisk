@@ -1,0 +1,10 @@
+modules = ["python-3.12", "nodejs-20"]
+run = "bash scripts/replit_start.sh"
+
+[deployment]
+deploymentTarget = "vm"
+run = ["bash", "scripts/replit_start.sh"]
+
+[[ports]]
+localPort = 5000
+externalPort = 80

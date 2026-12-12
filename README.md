@@ -161,3 +161,5 @@ Administrators get a **Jobs** page (top bar; grant access with `uv run python -m
 See [SECURITY.md](SECURITY.md) for what is protected, what to configure for production and the known limits.
 
 To run it on a server with HTTPS, secrets, backups and a hardened container setup, see the [deployment guide](docs/DEPLOYMENT.md).
+
+For a quick single-container deployment on Replit, see [docs/REPLIT.md](docs/REPLIT.md).
