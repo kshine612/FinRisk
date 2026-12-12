@@ -101,3 +101,11 @@ jobs:
           docker rm -f web
       - name: Compose file is valid
         run: JWT_SECRET_KEY=ci-only-secret-key-that-is-long-enough docker compose --profile app config -q
+      - name: Production compose file is valid and demands secrets
+        run: |
+          SITE_ADDRESS=ci.example.com POSTGRES_PASSWORD=x REDIS_PASSWORD=y \
+            JWT_SECRET_KEY=ci-only-secret-key-that-is-long-enough \
+            docker compose -f docker-compose.prod.yml config -q
+          if docker compose -f docker-compose.prod.yml config -q 2>/dev/null; then
+            echo "prod compose must fail without secrets"; exit 1
+          fi

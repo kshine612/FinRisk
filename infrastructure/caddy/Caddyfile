@@ -1,0 +1,11 @@
+# SITE_ADDRESS is your domain (automatic HTTPS via Let's Encrypt) or ":80" if another proxy
+# terminates TLS in front of this stack.
+{
+	email {$ACME_EMAIL}
+}
+
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	reverse_proxy web:8080
+}

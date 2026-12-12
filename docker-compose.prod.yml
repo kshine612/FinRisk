@@ -1,0 +1,149 @@
+# Production stack: HTTPS (Caddy) -> web (nginx) -> api, with Postgres and Redis on a private network.
+#
+#   cp .env.prod.example .env.prod      # then fill in every value
+#   docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
+#
+# Only Caddy publishes ports (80/443). Nothing here ships a default password: compose refuses to
+# start while a required variable is unset. See docs/DEPLOYMENT.md.
+name: finrisk
+
+x-app-env: &app-env
+  APP_ENV: production
+  DEBUG: "false"
+  DOCS_ENABLED: "false"
+  DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-finrisk}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-finrisk}
+  REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0
+  RATE_LIMIT_BACKEND: redis
+  JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set JWT_SECRET_KEY}
+  ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-30}
+  MARKET_DATA_PROVIDER: demo
+  INGEST_HOUR_UTC: ${INGEST_HOUR_UTC:-22}
+  INGEST_MINUTE_UTC: ${INGEST_MINUTE_UTC:-0}
+  INGEST_LOOKBACK_DAYS: ${INGEST_LOOKBACK_DAYS:-10}
+  METRICS_ENABLED: ${METRICS_ENABLED:-false}
+  METRICS_TOKEN: ${METRICS_TOKEN:-}
+  # The API is reachable only from the internal network (via nginx), so trusting the forwarded
+  # headers there is safe, and login throttling then sees real client addresses.
+  FORWARDED_ALLOW_IPS: "*"
+
+x-hardening: &hardening
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "5"}
+
+services:
+  postgres:
+    <<: *hardening
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-finrisk}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-finrisk}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-finrisk} -d ${POSTGRES_DB:-finrisk}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    <<: *hardening
+    image: redis:7
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --appendonly yes"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
+    volumes:
+      - redis_data:/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  migrate:
+    build: ./backend
+    image: finrisk-backend
+    environment: *app-env
+    command: ["sh", "-c", "alembic upgrade head && python -m app.cli seed"]
+    depends_on:
+      postgres: {condition: service_healthy}
+    networks: [backend]
+    restart: "no"
+
+  api:
+    <<: *hardening
+    image: finrisk-backend
+    environment: *app-env
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--workers", "${API_WORKERS:-2}"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    networks: [backend, edge]
+
+  worker:
+    <<: *hardening
+    image: finrisk-backend
+    environment: *app-env
+    command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=info", "--concurrency=2"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    networks: [backend]
+
+  # Run exactly one beat process; scaling it would schedule every job twice.
+  beat:
+    <<: *hardening
+    image: finrisk-backend
+    environment: *app-env
+    command: ["celery", "-A", "app.worker.celery_app", "beat", "--loglevel=info", "--schedule=/tmp/celerybeat-schedule"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    networks: [backend]
+
+  web:
+    <<: *hardening
+    build: ./frontend
+    image: finrisk-web
+    depends_on: [api]
+    networks: [edge]
+
+  caddy:
+    <<: *hardening
+    image: caddy:2
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS (your domain, or :80 behind your own TLS proxy)}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infrastructure/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [web]
+    networks: [edge, public]
+
+networks:
+  backend:
+    internal: true   # no route to the internet or the host
+  edge:
+    internal: true
+  public:
+
+volumes:
+  postgres_data:
+  redis_data:
+  caddy_data:
+  caddy_config:

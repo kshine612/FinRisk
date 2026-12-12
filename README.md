@@ -159,3 +159,5 @@ Latency budgets for the heavy endpoints (risk, optimization, stress, simulation,
 Administrators get a **Jobs** page (top bar; grant access with `uv run python -m app.cli make-admin EMAIL`) listing recent background runs, such as the daily data ingestion, with status, attempt, duration and result or error.
 
 See [SECURITY.md](SECURITY.md) for what is protected, what to configure for production and the known limits.
+
+To run it on a server with HTTPS, secrets, backups and a hardened container setup, see the [deployment guide](docs/DEPLOYMENT.md).

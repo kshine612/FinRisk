@@ -61,3 +61,7 @@ public network.
 ## Reporting
 
 Open a private security advisory on the GitHub repository rather than a public issue.
+
+## Production deployment
+
+`docker-compose.prod.yml` publishes only the Caddy proxy (HTTPS, HSTS), keeps Postgres/Redis on internal networks, requires every secret to be set (Redis is password protected), runs containers non-root with read-only filesystems where possible, and disables API docs. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
