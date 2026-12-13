@@ -87,6 +87,7 @@ modules = [
     "app.modules.market_analysis",
     "app.modules.risk_analysis",
     "app.modules.portfolio",
+    "app.modules.advisor",
 ]
 
 [[tool.importlinter.contracts]]

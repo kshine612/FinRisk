@@ -29,7 +29,22 @@ class PriceHistory:
     asset_class: str = "EQUITY"  # "EQUITY" or "GOLD"
 
 
+@dataclass(frozen=True)
+class AssetRef:
+    """An active asset in the catalogue."""
+
+    asset_id: UUID
+    symbol: str
+    name: str
+    asset_class: str
+    currency: str
+
+
 class PriceHistorySource(Protocol):
+    def list_assets(self) -> list[AssetRef]:
+        """Every active asset, ordered by symbol."""
+        ...
+
     def history(
         self, asset_id: UUID, *, start: date | None = None, end: date | None = None
     ) -> PriceHistory:

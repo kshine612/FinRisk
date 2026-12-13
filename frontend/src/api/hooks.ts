@@ -23,6 +23,8 @@ import type {
   Outlook,
   PatternsResult,
   PerformanceResult,
+  Recommendation,
+  RiskProfile,
 } from "./types";
 
 export const keys = {
@@ -205,4 +207,19 @@ export const useJobRuns = (name: string) =>
     queryFn: () => request<JobRun[]>("/jobs", { query: { limit: 50, ...(name ? { name } : {}) } }),
     // Keep checking while something is still running.
     refetchInterval: (query) => (query.state.data?.some((r) => r.status === "running") ? 5000 : false),
+  });
+
+export interface RecommendationParams {
+  amount: number;
+  currency: string;
+  horizon_years: number;
+  risk: RiskProfile;
+}
+
+export const useRecommendation = (params: RecommendationParams | null) =>
+  useQuery({
+    queryKey: ["advisor", params] as const,
+    queryFn: () => request<Recommendation>("/advisor/recommendation", { query: { ...params } }),
+    enabled: params !== null,
+    retry: false,
   });

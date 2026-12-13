@@ -6,7 +6,7 @@ from uuid import UUID
 import pandas as pd
 from sqlalchemy.orm import Session
 
-from app.core.ports import PriceHistory
+from app.core.ports import AssetRef, PriceHistory
 from app.modules.market_data.services.queries import MarketDataService
 
 _COLUMNS = ["open", "high", "low", "close", "adjusted_close", "volume"]
@@ -19,6 +19,16 @@ class MarketDataPriceHistory:
 
     def __init__(self, db: Session) -> None:
         self._service = MarketDataService(db)
+
+    def list_assets(self) -> list[AssetRef]:
+        return sorted(
+            (
+                AssetRef(a.id, a.symbol, a.name, a.asset_class, a.currency)
+                for a in self._service.list_assets()
+                if a.is_active
+            ),
+            key=lambda ref: ref.symbol,
+        )
 
     def history(
         self, asset_id: UUID, *, start: date | None = None, end: date | None = None

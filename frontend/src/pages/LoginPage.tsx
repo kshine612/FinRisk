@@ -8,7 +8,7 @@ export function LoginPage() {
   const { status, login, register } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from ?? "/portfolios";
+  const from = (location.state as { from?: string } | null)?.from ?? "/dashboard";
 
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");

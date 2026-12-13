@@ -156,3 +156,7 @@ table.corr td, table.corr th { text-align: center; }
 .badge.bad { background: var(--neg-bg, #fee2e2); color: var(--neg); }
 .big { font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
 .score-line { display: flex; align-items: baseline; gap: 8px; }
+
+.share-bar { height: 6px; width: 100%; min-width: 80px; max-width: 160px; background: var(--border); border-radius: 3px; margin-bottom: 4px; overflow: hidden; }
+.share-bar span { display: block; height: 100%; background: var(--accent); }
+.hero { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }

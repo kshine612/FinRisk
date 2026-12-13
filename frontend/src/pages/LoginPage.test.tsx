@@ -13,6 +13,7 @@ function app() {
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RequireAuth />}>
         <Route path="/portfolios" element={<h1>Your portfolios</h1>} />
+        <Route path="/dashboard" element={<h1>Your portfolios</h1>} />
       </Route>
     </Routes>
   );

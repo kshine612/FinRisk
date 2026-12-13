@@ -32,6 +32,7 @@ The backend, the web app and the background worker are complete. See the [user g
 - Outlook score: `GET /analysis/{asset_id}/outlook` (0–100 factor scorecard: momentum, trend, volatility, drawdown, RSI; descriptive, not a forecast)
 - Optimization: `GET /portfolios/{id}/optimization?objective=min_variance|max_sharpe|risk_parity&max_weight=`
 - Backtest: `GET /portfolios/{id}/backtest?strategies=&lookback=&rebalance_every=&cost_bps=&max_weight=` (walk-forward equal weight, min variance, risk parity, max Sharpe vs current weights, with trading costs)
+- Investment recommendation: `GET /advisor/recommendation?amount=&currency=&horizon_years=&risk=conservative|balanced|aggressive` (splits an amount across the assets for three risk styles, ranks single assets, and projects a range of outcomes over 1–10 years; educational, not advice). The web app has a Dashboard and an Invest page for it
 - Jobs (administrators only): `GET /jobs`, `GET /jobs/{id}` (history of background runs such as the daily ingestion: status, attempt, result, error)
 - Performance: `GET /portfolios/{id}/performance` (value over time, net money invested, time-weighted return)
 - Stress test: `POST /portfolios/{id}/stress` (standard and custom equity/gold/FX shocks, worst 1/5/21-day historical windows)

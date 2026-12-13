@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends
 
+from app.modules.advisor.router import router as advisor_router
 from app.modules.auth.dependencies import get_current_user
 from app.modules.auth.router import router as auth_router
 from app.modules.jobs.router import router as jobs_router
@@ -20,5 +21,6 @@ api_router.include_router(market_analysis_router, dependencies=_protected)
 api_router.include_router(risk_analysis_router, dependencies=_protected)
 api_router.include_router(portfolio_router, dependencies=_protected)
 api_router.include_router(jobs_router, dependencies=_protected)
+api_router.include_router(advisor_router, dependencies=_protected)
 
 # Add module routers here as they are implemented.

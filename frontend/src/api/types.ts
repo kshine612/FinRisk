@@ -392,3 +392,79 @@ export interface JobRun {
   result: Record<string, unknown> | null;
   error: string | null;
 }
+
+export type RiskProfile = "conservative" | "balanced" | "aggressive";
+
+export interface RecommendationBand {
+  day: number;
+  p5: number;
+  p25: number;
+  p50: number;
+  p75: number;
+  p95: number;
+}
+
+export interface RecommendationProjection {
+  horizon_days: number;
+  paths: number;
+  expected_return: number;
+  probability_of_loss: number;
+  expected_shortfall_5pct: number;
+  terminal_value: Record<string, number>;
+  max_drawdown_median: number;
+  bands: RecommendationBand[];
+}
+
+export interface RecommendationAllocation {
+  asset_id: string;
+  symbol: string;
+  name: string;
+  asset_class: string;
+  weight: number;
+  amount: number;
+  price: number;
+  units: number;
+  outlook_score: number;
+  outlook_label: string;
+}
+
+export interface RecommendationProfile {
+  risk: RiskProfile;
+  title: string;
+  description: string;
+  objective: string;
+  converged: boolean;
+  historical_return: number;
+  historical_volatility: number;
+  historical_sharpe: number | null;
+  allocations: RecommendationAllocation[];
+  projection: RecommendationProjection;
+}
+
+export interface RecommendationRank {
+  rank: number;
+  asset_id: string;
+  symbol: string;
+  name: string;
+  asset_class: string;
+  rank_score: number;
+  outlook_score: number;
+  outlook_label: string;
+  annual_return: number;
+  annual_volatility: number;
+  sharpe: number | null;
+}
+
+export interface Recommendation {
+  amount: number;
+  currency: string;
+  horizon_years: number;
+  risk: RiskProfile;
+  window: number;
+  observations: number;
+  synthetic_data: boolean;
+  recommended: RecommendationProfile;
+  profiles: RecommendationProfile[];
+  ranking: RecommendationRank[];
+  notes: string[];
+}
