@@ -31,3 +31,16 @@ def test_strong_secret_is_accepted_in_production() -> None:
 
 def test_get_settings_is_cached() -> None:
     assert get_settings() is get_settings()
+
+
+@pytest.mark.parametrize("scheme", ["postgres", "postgresql"])
+def test_plain_postgres_urls_use_the_psycopg_driver(scheme: str) -> None:
+    settings = Settings(
+        DATABASE_URL=f"{scheme}://u:p@host:5432/db", JWT_SECRET_KEY=PLACEHOLDER_SECRET
+    )
+    assert settings.DATABASE_URL == "postgresql+psycopg://u:p@host:5432/db"
+
+
+def test_explicit_driver_is_kept() -> None:
+    url = "postgresql+psycopg://u:p@host/db"
+    assert url == Settings(DATABASE_URL=url, JWT_SECRET_KEY=PLACEHOLDER_SECRET).DATABASE_URL

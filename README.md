@@ -163,3 +163,5 @@ See [SECURITY.md](SECURITY.md) for what is protected, what to configure for prod
 To run it on a server with HTTPS, secrets, backups and a hardened container setup, see the [deployment guide](docs/DEPLOYMENT.md).
 
 For a quick single-container deployment on Replit, see [docs/REPLIT.md](docs/REPLIT.md).
+
+To deploy on Render from the repository, see [docs/RENDER.md](docs/RENDER.md) (`render.yaml` Blueprint).
