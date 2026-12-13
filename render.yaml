@@ -37,7 +37,7 @@ services:
     routes:
       - type: rewrite
         source: /api/*
-        destination: https://finrisk-api.onrender.com/api/*
+        destination: https://finrisk-api-m68s.onrender.com/api/*
       - type: rewrite
         source: /*
         destination: /index.html

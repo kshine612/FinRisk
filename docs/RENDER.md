@@ -9,7 +9,7 @@
    `python -m app.cli make-admin you@example.com` (Shell needs a paid instance; otherwise skip).
 
 **If the API service gets a different URL** (the name `finrisk-api` was taken, so Render adds a
-suffix), edit the `/api/*` rewrite destination in `render.yaml` — or in the static site's
+suffix), edit the `/api/*` rewrite destination (currently set to `finrisk-api-m68s.onrender.com`) in `render.yaml` — or in the static site's
 **Redirects/Rewrites** settings — to that URL and redeploy.
 
 Free-plan notes: the API sleeps after inactivity (first request takes ~1 minute) and the free
