@@ -1,16 +1,17 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthContext";
 
 export function Layout() {
-  const { user, logout } = useAuth();
+  const { user, signOut } = useAuth();
   return (
     <>
       <header className="topbar">
         <div className="topbar-inner">
-          <span className="brand">FinRisk</span>
+          <Link className="brand" to="/dashboard" aria-label="FinRisk dashboard">
+            FinRisk
+          </Link>
           <nav aria-label="Main">
-            <NavLink to="/dashboard">Dashboard</NavLink>
             <NavLink to="/invest">Invest</NavLink>
             <NavLink to="/assets">Assets</NavLink>
             <NavLink to="/portfolios">Portfolios</NavLink>
@@ -18,7 +19,7 @@ export function Layout() {
           </nav>
           <span className="spacer" />
           <span className="muted small">{user?.email}</span>
-          <button type="button" className="button ghost" onClick={logout}>
+          <button type="button" className="button ghost" onClick={signOut}>
             Sign out
           </button>
         </div>

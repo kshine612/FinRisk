@@ -20,6 +20,9 @@ interface AuthValue {
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string) => Promise<void>;
   logout: () => void;
+  /** The person chose to sign out (as opposed to a session that expired). */
+  signedOut: boolean;
+  signOut: () => void;
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -28,6 +31,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [user, setUser] = useState<User | null>(null);
   const [status, setStatus] = useState<Status>(getToken() ? "loading" : "anonymous");
+  const [signedOut, setSignedOut] = useState(false);
 
   const logout = useCallback(() => {
     setToken(null);
@@ -67,6 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(result.access_token);
     setUser(await request<User>("/auth/me"));
     setStatus("authenticated");
+    setSignedOut(false);
   }, []);
 
   const register = useCallback(
@@ -81,9 +86,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [login],
   );
 
+  const signOut = useCallback(() => {
+    setSignedOut(true);
+    logout();
+  }, [logout]);
+
   const value = useMemo(
-    () => ({ status, user, login, register, logout }),
-    [status, user, login, register, logout],
+    () => ({ status, user, login, register, logout, signedOut, signOut }),
+    [status, user, login, register, logout, signedOut, signOut],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

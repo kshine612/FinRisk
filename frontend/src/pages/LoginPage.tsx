@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthContext";
 import { ErrorNotice } from "../components/ui";
@@ -10,7 +10,8 @@ export function LoginPage() {
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from ?? "/dashboard";
 
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [params] = useSearchParams();
+  const [mode, setMode] = useState<"login" | "register">(params.get("mode") === "signup" ? "register" : "login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<unknown>(null);
@@ -68,6 +69,9 @@ export function LoginPage() {
         >
           {registering ? "I already have an account" : "Create an account"}
         </button>
+        <Link to="/" className="muted small">
+          ← Back to home
+        </Link>
       </form>
     </div>
   );

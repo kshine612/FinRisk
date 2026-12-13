@@ -4,6 +4,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { RequireAuth } from "./components/RequireAuth";
 import { DashboardPage } from "./pages/DashboardPage";
+import { LandingPage } from "./pages/LandingPage";
 import { InvestPage } from "./pages/InvestPage";
 import { AssetsPage } from "./pages/AssetsPage";
 import { JobsPage } from "./pages/JobsPage";
@@ -20,6 +21,7 @@ const PortfolioPage = lazy(() =>
 export function App() {
   return (
     <Routes>
+      <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RequireAuth />}>
         <Route element={<Layout />}>
@@ -30,9 +32,9 @@ export function App() {
           <Route path="/portfolios" element={<PortfoliosPage />} />
           <Route path="/portfolios/:portfolioId" element={<Suspense fallback={<Loading />}><PortfolioPage /></Suspense>} />
           <Route path="/jobs" element={<JobsPage />} />
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Route>
       </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }
