@@ -26,18 +26,20 @@ services:
         value: memory
       - key: FORWARDED_ALLOW_IPS
         value: "*"
+      - key: CORS_ORIGINS
+        value: https://finrisk-web.onrender.com
 
-  # The browser calls /api on its own origin; Render proxies it to the API (no CORS needed).
+  # The browser calls the API directly (VITE_API_URL is baked in at build time; see CORS_ORIGINS).
   - type: web
     name: finrisk-web
     runtime: static
     rootDir: frontend
     buildCommand: npm ci && npm run build
     staticPublishPath: dist
+    envVars:
+      - key: VITE_API_URL
+        value: https://finrisk-api-m68s.onrender.com
     routes:
-      - type: rewrite
-        source: /api/*
-        destination: https://finrisk-api-m68s.onrender.com/api/*
       - type: rewrite
         source: /*
         destination: /index.html

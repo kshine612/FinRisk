@@ -8,9 +8,11 @@
 4. Register in the UI. For admin access (Jobs page), open the API service's **Shell** and run
    `python -m app.cli make-admin you@example.com` (Shell needs a paid instance; otherwise skip).
 
-**If the API service gets a different URL** (the name `finrisk-api` was taken, so Render adds a
-suffix), edit the `/api/*` rewrite destination (currently set to `finrisk-api-m68s.onrender.com`) in `render.yaml` — or in the static site's
-**Redirects/Rewrites** settings — to that URL and redeploy.
+**API address:** the web app calls the API directly. `render.yaml` sets `VITE_API_URL` on the web
+service (build time) and `CORS_ORIGINS` on the API; both contain the service URLs
+(`finrisk-api-m68s.onrender.com`, `finrisk-web.onrender.com`). If Render gave your services other
+URLs, change those two values and redeploy the web service (a rebuild is needed because
+`VITE_API_URL` is baked into the build).
 
 Free-plan notes: the API sleeps after inactivity (first request takes ~1 minute) and the free
 Postgres database expires after 30 days; use a paid database for anything long-lived. Data is

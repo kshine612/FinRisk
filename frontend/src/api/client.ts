@@ -1,4 +1,8 @@
-const API_PREFIX = "/api/v1";
+// Same-origin by default (dev proxy / nginx). Set VITE_API_URL at build time when the API lives on
+// another origin (for example a separate Render service); the API must then allow that origin
+// through CORS_ORIGINS.
+const API_ORIGIN = ((import.meta.env.VITE_API_URL as string | undefined) ?? "").replace(/\/+$/, "");
+const API_PREFIX = `${API_ORIGIN}/api/v1`;
 const TOKEN_KEY = "finrisk.token";
 
 export class ApiError extends Error {
