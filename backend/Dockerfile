@@ -9,7 +9,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --no-install-project
-COPY alembic.ini ./
+COPY alembic.ini render-start.sh ./
 COPY alembic ./alembic
 COPY app ./app
 
