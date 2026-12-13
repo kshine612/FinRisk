@@ -75,3 +75,40 @@ class RecommendationOut(BaseModel):
     profiles: list[ProfileOut]  # conservative, balanced, growth for comparison
     ranking: list[AssetRankOut]  # best single assets first
     notes: list[str]
+
+
+class AssetVerdictOut(BaseModel):
+    asset_id: uuid.UUID
+    symbol: str
+    name: str
+    asset_class: str
+    verdict: str  # viable, mixed or avoid
+    reasons: list[str]
+    outlook_score: float
+    outlook_label: str
+    annual_return: float
+    annual_volatility: float
+    sharpe: float | None
+    weight: float  # share of the invested money (0 if not recommended)
+    amount: float
+    price: float
+    units: float
+
+
+class AssessmentOut(BaseModel):
+    capital: float
+    currency: str
+    horizon_years: int
+    risk: str
+    max_loss_accepted: float  # worst-case loss this style accepts, as a share of the capital
+    verdict: str  # viable, mixed or avoid
+    headline: str
+    invest_amount: float
+    keep_amount: float  # not invested
+    invested_share: float
+    worst_case_loss_total: float  # 5th-percentile loss as a share of the whole capital
+    synthetic_data: bool
+    observations: int
+    assets: list[AssetVerdictOut]
+    projection: ProjectionOut | None  # of the invested part
+    notes: list[str]

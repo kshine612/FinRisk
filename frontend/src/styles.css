@@ -160,3 +160,11 @@ table.corr td, table.corr th { text-align: center; }
 .share-bar { height: 6px; width: 100%; min-width: 80px; max-width: 160px; background: var(--border); border-radius: 3px; margin-bottom: 4px; overflow: hidden; }
 .share-bar span { display: block; height: 100%; background: var(--accent); }
 .hero { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.choice { display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: inherit; }
+.choice:hover { border-color: var(--accent); }
+.choice .button { align-self: flex-start; margin-top: auto; }
+.asset-picks { border: 0; padding: 0; margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.pick { display: flex; flex-direction: row; align-items: center; gap: 8px; min-width: 0; cursor: pointer; }
+.pick input { width: auto; }
+.verdict-line { font-size: 1.05rem; margin: 0 0 12px; }

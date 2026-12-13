@@ -468,3 +468,40 @@ export interface Recommendation {
   ranking: RecommendationRank[];
   notes: string[];
 }
+
+export interface AssetVerdict {
+  asset_id: string;
+  symbol: string;
+  name: string;
+  asset_class: string;
+  verdict: "viable" | "mixed" | "avoid";
+  reasons: string[];
+  outlook_score: number;
+  outlook_label: string;
+  annual_return: number;
+  annual_volatility: number;
+  sharpe: number | null;
+  weight: number;
+  amount: number;
+  price: number;
+  units: number;
+}
+
+export interface Assessment {
+  capital: number;
+  currency: string;
+  horizon_years: number;
+  risk: RiskProfile;
+  max_loss_accepted: number;
+  verdict: "viable" | "mixed" | "avoid";
+  headline: string;
+  invest_amount: number;
+  keep_amount: number;
+  invested_share: number;
+  worst_case_loss_total: number;
+  synthetic_data: boolean;
+  observations: number;
+  assets: AssetVerdict[];
+  projection: RecommendationProjection | null;
+  notes: string[];
+}

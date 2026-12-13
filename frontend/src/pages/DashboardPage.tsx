@@ -45,7 +45,7 @@ export function DashboardPage() {
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (Number(amount) > 0) navigate(`/invest?amount=${encodeURIComponent(amount)}`);
+    if (Number(amount) > 0) navigate(`/invest?mode=plan&amount=${encodeURIComponent(amount)}`);
   }
 
   return (
@@ -61,8 +61,11 @@ export function DashboardPage() {
             <input type="number" required min={1} step="any" value={amount} onChange={(e) => setAmount(e.target.value)} />
           </label>
           <button type="submit" className="button primary">
-            Get a recommendation
+            Plan my investment
           </button>
+          <Link className="button" to="/invest?mode=test">
+            Test an idea
+          </Link>
         </form>
         <p className="muted small">
           See how to split it across the available assets, what it could grow to, and what could go wrong.

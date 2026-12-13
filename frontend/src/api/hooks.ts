@@ -17,6 +17,7 @@ import type {
   PricePage,
   RiskMetrics,
   Transaction,
+  Assessment,
   BacktestResult,
   Forecast,
   JobRun,
@@ -220,6 +221,25 @@ export const useRecommendation = (params: RecommendationParams | null) =>
   useQuery({
     queryKey: ["advisor", params] as const,
     queryFn: () => request<Recommendation>("/advisor/recommendation", { query: { ...params } }),
+    enabled: params !== null,
+    retry: false,
+  });
+
+export interface AssessmentParams {
+  asset_ids: string[];
+  capital: number;
+  currency: string;
+  horizon_years: number;
+  risk: RiskProfile;
+}
+
+export const useAssessment = (params: AssessmentParams | null) =>
+  useQuery({
+    queryKey: ["advisor", "assessment", params] as const,
+    queryFn: () =>
+      request<Assessment>("/advisor/assessment", {
+        query: { ...params },
+      }),
     enabled: params !== null,
     retry: false,
   });

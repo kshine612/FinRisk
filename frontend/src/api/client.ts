@@ -49,7 +49,8 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
   onUnauthorized = handler;
 }
 
-type Query = Record<string, string | number | boolean | undefined | null>;
+type Scalar = string | number | boolean | undefined | null;
+type Query = Record<string, Scalar | Scalar[]>;
 
 export interface RequestOptions {
   method?: "GET" | "POST" | "DELETE";
@@ -63,7 +64,8 @@ export interface RequestOptions {
 export function buildUrl(path: string, query?: Query): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null && value !== "") params.set(key, String(value));
+    if (Array.isArray(value)) value.forEach((item) => params.append(key, String(item)));
+    else if (value !== undefined && value !== null && value !== "") params.set(key, String(value));
   }
   const qs = params.toString();
   return `${API_PREFIX}${path}${qs ? `?${qs}` : ""}`;

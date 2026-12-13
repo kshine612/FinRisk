@@ -54,3 +54,16 @@ def test_cap_is_relaxed_when_few_assets() -> None:
 def test_rank_score_handles_nan_sharpe() -> None:
     assert rank_score(80.0, math.nan) == pytest.approx(40.0)
     assert rank_score(80.0, 2.0) > rank_score(80.0, 0.0) > rank_score(80.0, -1.0)
+
+
+def test_judge_asset_verdicts() -> None:
+    from app.quant.recommend import invested_share, judge_asset
+
+    assert judge_asset(75, 0.8, 0.2)[0] == "viable"
+    assert judge_asset(45, 0.1, 0.02)[0] == "mixed"
+    assert judge_asset(30, -0.4, -0.1)[0] == "avoid"
+    assert judge_asset(70, math.nan, 0.0)[0] == "mixed"
+    assert all(judge_asset(50, 0.5, 0.1)[1])  # always explains itself
+    assert invested_share("balanced", 0.10) == 1.0
+    assert invested_share("balanced", 0.40) == pytest.approx(0.5)
+    assert invested_share("conservative", 0.40) < invested_share("aggressive", 0.40)
