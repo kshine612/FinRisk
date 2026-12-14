@@ -67,3 +67,26 @@ describe("signing out", () => {
     expect(await screen.findByRole("heading", { name: /Understand the risk before you invest/ })).toBeInTheDocument();
   });
 });
+
+describe("same sections for visitors and members", () => {
+  const FEATURES = ["Test an idea", "Plan my investment", "Market data", "Outlook score", "Forecast and patterns", "Risk metrics", "Portfolio tracking", "Optimization", "Stress tests and simulation", "Backtesting"];
+
+  it("shows every feature, About and Contact on the landing page", () => {
+    mockApi();
+    renderApp(<App />, { route: "/", signedIn: false });
+    for (const name of FEATURES) expect(screen.getByRole("heading", { name })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "About FinRisk" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Contact" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Report an issue/ })).toHaveAttribute("href", expect.stringContaining("github.com"));
+  });
+
+  it("shows the same features, About and Contact on the dashboard, with the features open", async () => {
+    mockApi(session, empty);
+    renderApp(<App />, { route: "/dashboard", signedIn: true });
+    await screen.findByRole("heading", { name: "Dashboard" });
+    for (const name of FEATURES) expect(screen.getByRole("heading", { name })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "About FinRisk" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Contact" })).toBeInTheDocument();
+    expect(screen.queryByText("Sign in to open")).not.toBeInTheDocument();
+  });
+});

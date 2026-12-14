@@ -213,3 +213,10 @@ table.corr td, table.corr th { text-align: center; }
 }
 
 .lock { width: 0.85em; height: 0.85em; margin-left: 4px; color: var(--muted); vertical-align: -0.05em; }
+
+/* About, contact and footer */
+.about p, .contact p { max-width: 68ch; }
+.about .section-title, .contact .section-title { margin-top: 0; }
+.contact-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.site-footer { text-align: center; padding: 8px 0 0; }
+section[id] { scroll-margin-top: 76px; }

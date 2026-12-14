@@ -3,6 +3,9 @@ import { Link, useNavigate } from "react-router-dom";
 
 import { useAssets, useOutlook, usePortfolios, usePositions } from "../api/hooks";
 import type { Asset, Portfolio } from "../api/types";
+import { useAuth } from "../auth/AuthContext";
+import { FeatureGrid } from "../components/FeatureGrid";
+import { SiteSections, useHashScroll } from "../components/SiteSections";
 import { Card, Empty, ErrorNotice, Loading } from "../components/ui";
 import { formatMoney, formatPercent } from "../format";
 
@@ -38,6 +41,8 @@ function MarketRow({ asset }: { asset: Asset }) {
 }
 
 export function DashboardPage() {
+  useHashScroll();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [amount, setAmount] = useState("100000");
   const portfolios = usePortfolios();
@@ -50,14 +55,15 @@ export function DashboardPage() {
 
   return (
     <>
-      <div className="page-head">
+      <section className="hero-block card">
         <h1>Dashboard</h1>
-      </div>
-
-      <Card title="Have money to invest?">
+        <p className="lead">
+          Welcome back{user ? `, ${user.email}` : ""}. Put an amount to work, test an idea, or pick up where you left
+          off below.
+        </p>
         <form className="hero" onSubmit={submit}>
           <label>
-            Amount
+            Amount to invest
             <input type="number" required min={1} step="any" value={amount} onChange={(e) => setAmount(e.target.value)} />
           </label>
           <button type="submit" className="button primary">
@@ -67,10 +73,10 @@ export function DashboardPage() {
             Test an idea
           </Link>
         </form>
-        <p className="muted small">
-          See how to split it across the available assets, what it could grow to, and what could go wrong.
-        </p>
-      </Card>
+      </section>
+
+      <h2 className="section-title">What you can do</h2>
+      <FeatureGrid locked={false} />
 
       <Card
         title="Your portfolios"
@@ -128,6 +134,8 @@ export function DashboardPage() {
         )}
         <p className="muted small">Outlook scores summarise recent price behaviour; they are not predictions.</p>
       </Card>
+
+      <SiteSections />
     </>
   );
 }

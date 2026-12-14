@@ -18,6 +18,8 @@ export function Layout() {
             <NavLink to="/assets">Assets</NavLink>
             <NavLink to="/portfolios">Portfolios</NavLink>
             {user?.is_admin && <NavLink to="/jobs">Jobs</NavLink>}
+            <Link to="/dashboard#about">About</Link>
+            <Link to="/dashboard#contact">Contact</Link>
           </nav>
           <span className="spacer" />
           <span className="muted small">{user?.email}</span>
