@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthContext";
+import { BrandMark } from "../components/BrandMark";
 import { ErrorNotice } from "../components/ui";
 
 export function LoginPage() {
@@ -37,7 +38,10 @@ export function LoginPage() {
   return (
     <div className="auth-wrap">
       <form className="card auth-card" onSubmit={submit}>
-        <h1>FinRisk</h1>
+        <span className="brand">
+          <BrandMark />
+          FinRisk
+        </span>
         <p className="muted">Risk analysis and portfolio optimization across equities and gold.</p>
         <label>
           Email

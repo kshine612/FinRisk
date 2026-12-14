@@ -1,6 +1,7 @@
 import { Link, Navigate } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthContext";
+import { BrandMark } from "../components/BrandMark";
 import { Loading } from "../components/ui";
 
 interface Feature {
@@ -71,7 +72,10 @@ export function LandingPage() {
     <div className="landing">
       <header className="topbar">
         <div className="topbar-inner">
-          <span className="brand">FinRisk</span>
+          <span className="brand">
+            <BrandMark />
+            FinRisk
+          </span>
           <span className="spacer" />
           <Link className="button" to="/login">
             Log in
@@ -83,7 +87,7 @@ export function LandingPage() {
       </header>
 
       <main className="page">
-        <section className="hero-block">
+        <section className="hero-block card">
           <h1>Understand the risk before you invest.</h1>
           <p className="lead">
             FinRisk is a financial intelligence platform for Indian and US stocks and for gold. It measures risk,
@@ -109,7 +113,10 @@ export function LandingPage() {
           {FEATURES.map((f) => (
             <Link key={f.title} className="feature card" to={f.to}>
               <h3>
-                {f.title} <span aria-hidden="true">🔒</span>
+                {f.title} <svg className="lock" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                  <rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor" />
+                  <path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" strokeWidth="1.6" />
+                </svg>
               </h3>
               <p>{f.text}</p>
               <span className="muted small">Sign in to open</span>

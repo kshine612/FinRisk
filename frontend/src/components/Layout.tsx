@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet } from "react-router-dom";
 
+import { BrandMark } from "./BrandMark";
 import { useAuth } from "../auth/AuthContext";
 
 export function Layout() {
@@ -9,6 +10,7 @@ export function Layout() {
       <header className="topbar">
         <div className="topbar-inner">
           <Link className="brand" to="/dashboard" aria-label="FinRisk dashboard">
+            <BrandMark />
             FinRisk
           </Link>
           <nav aria-label="Main">

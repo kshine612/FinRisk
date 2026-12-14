@@ -236,7 +236,7 @@ export interface CurveSeries {
   points: Array<{ date: string; value: number }>;
 }
 
-export const STRATEGY_COLORS = ["var(--c-price)", "var(--c-a)", "var(--c-b)", "#b45309", "#7c3aed"];
+export const STRATEGY_COLORS = ["var(--c-price)", "var(--c-a)", "var(--c-b)", "#6f8a7a", "#8a5a44"];
 
 export function GrowthChart({
   series,

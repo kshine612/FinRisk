@@ -6,6 +6,8 @@ import { BrowserRouter } from "react-router-dom";
 import { ApiError } from "./api/client";
 import { App } from "./App";
 import { AuthProvider } from "./auth/AuthContext";
+import "@fontsource-variable/public-sans";
+import "@fontsource-variable/source-serif-4";
 import "./styles.css";
 
 const queryClient = new QueryClient({
